@@ -17,8 +17,10 @@
 # Stalled: at risk, no report since it was last active, and active N minutes ago or more
 # (default 30, COORDINATOR_STALL_MINUTES). With --ledger only a worktree whose branch's leading
 # number (claude/59-x-0197 -> 59) is an open issue (not "PR #N", not "#N merged") in the
-# "In progress" cell of its own unit's row of <dir>/COORDINATION.md is checked; the row's unit
-# is this repo when it is the repo's folder or origin name, or PROFILE.md's "Repo / path" says so.
+# "In progress" cell of its own unit's row of <dir>/COORDINATION.md is checked ("#57 #58 merged",
+# "then #56", "PR #4" are not in progress); the row's unit is this repo when it is the repo's
+# folder or origin name, or the "Repo / path" cell of PROFILE.md (<dir>/ or <dir>/coordination/:
+# owner/repo, or paths relative to <dir>) names it. Untracked symlinks are no work.
 # The escalation is remembered in $COORD_HOME/stall/ (cleared once the worker works or reports):
 #   ASK <unit> <branch> <path>: <n> uncommitted, <m> unpushed, idle <k>m, ...; in progress: <cell>
 #       first time: send the worker ONE message (commit, push, then report)
@@ -107,18 +109,33 @@ if ledger:
         if "in progress" not in head or head.index("in progress") >= len(cells):
             continue
         cell = cells[head.index("in progress")]
-        open_ = re.sub(r"(?i)\bPR\s*#\d+|#\d+\s*\(?\s*merged\b", "", cell)
+        run = r"(?:#\d+(?:\s*(?:,|&|\band\b)?\s*)?)+"   # "#57 #58, #38 and #10 "
+        open_ = re.sub(r"(?i)\bPR\s*#\d+", "", cell)
+        open_ = re.sub(r"(?i)" + run + r"\(?\s*(?:merged|done|closed)\b", "", open_)
+        open_ = re.sub(r"(?i)\b(?:then|next|later|after)\b\s*:?\s*" + run, "", open_)
         nums = set(re.findall(r"#(\d+)", open_))
         if nums:
             rows.append((cells[0].lower(), cell, nums))
-    for head, cells in table(os.path.join(ledger, "PROFILE.md")):
-        k = next((i for i, h in enumerate(head) if h.startswith("repo")), None)
-        if head[0] == "unit" and k is not None and k < len(cells):
-            r = cells[k].strip("` ").rstrip("*").rstrip("/").lower()
-            profile[cells[0].lower()] = {r, r.rsplit("/", 1)[-1]}
+    for pf in ("PROFILE.md", os.path.join("coordination", "PROFILE.md")):
+        for head, cells in table(os.path.join(ledger, pf)):
+            k = next((i for i, h in enumerate(head) if h.startswith("repo")), None)
+            if head[0] != "unit" or k is None or k >= len(cells):
+                continue
+            vals = re.findall(r"`([^`]+)`", cells[k]) or cells[k].split(",")
+            ids = profile.setdefault(cells[0].lower(), set())
+            for v in vals:   # owner/repo, or a path (relative to the ledger), maybe with /**
+                v = v.strip().rstrip("*").rstrip("/")
+                if not v:
+                    continue
+                if re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", v) and not v.startswith("."):
+                    ids |= {v.lower(), v.rsplit("/", 1)[-1].lower()}
+                    if os.path.isdir(os.path.join(ledger, v)):
+                        ids.add(os.path.realpath(os.path.join(ledger, v)))
+                else:
+                    ids.add(os.path.realpath(os.path.join(ledger, os.path.expanduser(v))))
 
 def names(top):   # what a ledger may call this repo
-    n = {os.path.basename(top).lower()}
+    n = {os.path.basename(top).lower(), os.path.realpath(top)}
     url = (git(top, "remote", "get-url", "origin") or "").strip().lower()
     m = re.search(r"([^/:]+)/([^/]+?)(?:\.git)?/?$", url)
     if m:
@@ -232,8 +249,8 @@ for d in dirs:
             changed, i = [], 0
             while i < len(ent):
                 e = ent[i]
-                if len(e) > 3:
-                    changed.append(e[3:])
+                if len(e) > 3 and not (e[:2] == "??" and os.path.islink(os.path.join(path, e[3:].rstrip("/")))):
+                    changed.append(e[3:])   # an untracked symlink (node_modules) is no work
                     if e[0] in "RC":
                         i += 1
                 i += 1
@@ -249,7 +266,8 @@ for d in dirs:
                 active = max(active, float(ct))
             rep = reported.get(path, 0)
             if legacy:
-                shas = [x.strip() for x in (git(path, "rev-parse", "HEAD", "refs/remotes/origin/" + branch) or "").split()]
+                shas = [(git(path, "rev-parse", "-q", "--verify", r) or "").strip()
+                        for r in ("HEAD", "refs/remotes/origin/" + branch)]
                 rep = max(rep, legacy_report([x for x in shas if re.fullmatch(r"[0-9a-f]{40}", x)]))
             if rep >= active or now - active < limit:
                 clear(sf)
@@ -278,8 +296,8 @@ for d in dirs:
                 counts["waiting"] += 1
                 if not quiet:
                     out.append(f"WAITING {what}; asked {int((now - asked) // 60)}m ago")
-if os.environ.get("STALL_CHECK_DELAY"):   # tests: a run the hook's deadline kills
-    time.sleep(float(os.environ["STALL_CHECK_DELAY"]))
+if os.environ.get("COORDINATOR_STALL_CHECK_DELAY"):   # tests: a run the hook's deadline kills
+    time.sleep(float(os.environ["COORDINATOR_STALL_CHECK_DELAY"]))
 for l in out:
     print(l)
 if not quiet:
