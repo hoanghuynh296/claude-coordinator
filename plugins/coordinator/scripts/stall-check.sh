@@ -11,10 +11,14 @@
 #             remote-tracking branch;
 #   active    the newest of: its HEAD reflog and index, the changed files, the HEAD commit;
 #   reported  the newest report its agent sent (`hooks/report-sent.sh` records each report in
-#             $COORD_HOME/state/<session>/reports and the worktree in .../worktree).
+#             $COORD_HOME/state/<session>/reports and the worktree in .../worktree; a session
+#             without that file, from an older kit: its reports naming the worktree's HEAD or
+#             pushed head).
 # Stalled: at risk, no report since it was last active, and active N minutes ago or more
-# (default 30, COORDINATOR_STALL_MINUTES). With --ledger only worktrees whose branch names an
-# issue of the "In progress" column of <dir>/COORDINATION.md are checked (the ledger row).
+# (default 30, COORDINATOR_STALL_MINUTES). With --ledger only a worktree whose branch's leading
+# number (claude/59-x-0197 -> 59) is an open issue (not "PR #N", not "#N merged") in the
+# "In progress" cell of its own unit's row of <dir>/COORDINATION.md is checked; the row's unit
+# is this repo when it is the repo's folder or origin name, or PROFILE.md's "Repo / path" says so.
 # The escalation is remembered in $COORD_HOME/stall/ (cleared once the worker works or reports):
 #   ASK <unit> <branch> <path>: <n> uncommitted, <m> unpushed, idle <k>m, ...; in progress: <cell>
 #       first time: send the worker ONE message (commit, push, then report)
@@ -22,7 +26,8 @@
 #       N minutes after the ask, nothing since: one Owner queue line
 #   WAITING (asked, N minutes not yet over) / ESCALATED (owner already told): nothing to do
 # Then `stall-check: <n> worktree(s) at risk, <a> ask, <o> owner, <w> waiting` (not with --quiet,
-# which prints only ASK and OWNER lines). --dry-run records nothing. Read-only on the repos
+# which prints only ASK and OWNER lines). State is written after the output (a killed run
+# records nothing); --dry-run records nothing. Read-only on the repos
 # (`git --no-optional-locks`), no network. Exit 0; 2 bad arguments or no python3.
 set -uo pipefail
 
@@ -76,46 +81,91 @@ def repos(d):   # the repo d is the top of; else the repos directly inside; else
             out.append(t)
     return out or ([top] if top else [])
 
-# The ledger row: issue numbers of the "In progress" column, with the cell and the unit.
-rows = None
-if ledger:
-    rows = []
+# The ledger row: per unit, the open issue numbers of its "In progress" cell (not "PR #N", not
+# "#N merged"); PROFILE.md "Unit | Repo / path" maps a unit name to its repo.
+rows, profile = None, {}
+def table(path):
     try:
-        lines = open(os.path.join(ledger, "COORDINATION.md"), encoding="utf-8").read().splitlines()
+        lines = open(path, encoding="utf-8").read().splitlines()
     except OSError:
-        lines = []
-    col = None
+        return
+    head = None
     for l in lines:
         if not l.lstrip().startswith("|"):
-            col = None
+            head = None
             continue
         cells = [c.strip() for c in l.strip().strip("|").split("|")]
-        if any(c.lower() == "in progress" for c in cells):
-            col = [c.lower() for c in cells].index("in progress")
+        if head is None:
+            head = [c.lower() for c in cells]
             continue
-        if col is None or col >= len(cells) or set(cells[col]) <= set("-: "):
+        if set("".join(cells)) <= set("-: "):
             continue
-        rows.append((cells[0].lower(), cells[col], set(re.findall(r"#(\d+)", cells[col]))))
+        yield head, cells
+if ledger:
+    rows = []
+    for head, cells in table(os.path.join(ledger, "COORDINATION.md")):
+        if "in progress" not in head or head.index("in progress") >= len(cells):
+            continue
+        cell = cells[head.index("in progress")]
+        open_ = re.sub(r"(?i)\bPR\s*#\d+|#\d+\s*\(?\s*merged\b", "", cell)
+        nums = set(re.findall(r"#(\d+)", open_))
+        if nums:
+            rows.append((cells[0].lower(), cell, nums))
+    for head, cells in table(os.path.join(ledger, "PROFILE.md")):
+        k = next((i for i, h in enumerate(head) if h.startswith("repo")), None)
+        if head[0] == "unit" and k is not None and k < len(cells):
+            r = cells[k].strip("` ").rstrip("*").rstrip("/").lower()
+            profile[cells[0].lower()] = {r, r.rsplit("/", 1)[-1]}
 
-def ledger_cell(unit, branch):
+def names(top):   # what a ledger may call this repo
+    n = {os.path.basename(top).lower()}
+    url = (git(top, "remote", "get-url", "origin") or "").strip().lower()
+    m = re.search(r"([^/:]+)/([^/]+?)(?:\.git)?/?$", url)
+    if m:
+        n |= {m.group(2), m.group(1) + "/" + m.group(2)}
+    return n
+
+def ledger_cell(repo_names, branch):
     if rows is None:
         return "-"
-    nums = set(re.findall(r"(?<![0-9])(\d+)(?![0-9])", branch.rsplit("/", 1)[-1]))
-    hits = [r for r in rows if r[2] & nums]
-    hits.sort(key=lambda r: r[0] != unit.lower())
-    return hits[0][1] if hits else None
+    m = re.match(r"\D*?(\d+)(?:-|$)", branch.rsplit("/", 1)[-1])   # the branch's leading issue
+    if not m:
+        return None
+    for unit, cell, nums in rows:
+        if m.group(1) in nums and (unit in repo_names or profile.get(unit, set()) & repo_names):
+            return cell
+    return None
 
-# Reports by worktree (report-sent.sh).
-reported = {}
-for wf in glob.glob(os.path.join(home, "state", "*", "worktree")):
+# Reports by worktree (report-sent.sh writes state/<session>/worktree). Reports of a session
+# without that file (sent before the kit recorded it) count for the worktree whose pushed head
+# or HEAD they name.
+reported, legacy = {}, []
+for rf in glob.glob(os.path.join(home, "state", "*", "reports")):
     try:
-        wt = os.path.realpath(open(wf).readline().strip())
-        last = open(os.path.join(os.path.dirname(wf), "reports")).read().split("\n")
-        last = [l for l in last if l.strip()]
-        t = float(last[-1].split()[0]) if last else 0
-    except (OSError, ValueError, IndexError):
+        lines = [l.split() for l in open(rf).read().split("\n") if l.strip()]
+    except OSError:
         continue
-    reported[wt] = max(reported.get(wt, 0), t)
+    wf = os.path.join(os.path.dirname(rf), "worktree")
+    if os.path.exists(wf):
+        try:
+            wt = os.path.realpath(open(wf).readline().strip())
+            t = float(lines[-1][0]) if lines else 0
+        except (OSError, ValueError, IndexError):
+            continue
+        reported[wt] = max(reported.get(wt, 0), t)
+    else:
+        for l in lines:
+            try:
+                legacy.append((float(l[0]), [x for x in l[2:] if x != "-"]))
+            except (ValueError, IndexError):
+                pass
+
+def legacy_report(shas):
+    t = 0
+    for when, named in legacy:
+        if any(h.startswith(x) for h in shas for x in named if len(x) >= 7):
+            t = max(t, when)
+    return t
 
 sdir = os.path.join(home, "stall")
 def state(path):
@@ -129,9 +179,11 @@ def read_state(f):
     except OSError:
         pass
     return s
+writes = []   # applied after the output is printed: a run killed earlier records nothing
 def write_state(f, s):
-    if dry:
-        return
+    if not dry:
+        writes.append((f, dict(s)))
+def apply(f, s):
     try:
         os.makedirs(sdir, exist_ok=True)
         with open(f, "w") as fh:
@@ -150,6 +202,7 @@ fixed = ("main", "master", "develop")
 for d in dirs:
     for top in repos(d):
         unit = os.path.basename(top)
+        rnames = names(top) if rows is not None else set()
         protected = (git(top, "config", "--get", "coordinator.protectedBranches") or "").split()
         wl = git(top, "worktree", "list", "--porcelain") or ""
         for block in wl.strip().split("\n\n"):
@@ -164,7 +217,7 @@ for d in dirs:
             seen.add(path)
             if branch in fixed or branch in protected or branch.split("/")[0] in ("release", "backmerge", "coordinator"):
                 continue
-            cell = ledger_cell(unit, branch)
+            cell = ledger_cell(rnames, branch)
             if cell is None:
                 continue
             sf = state(path)
@@ -195,6 +248,9 @@ for d in dirs:
             if ct and ct.strip().isdigit():
                 active = max(active, float(ct))
             rep = reported.get(path, 0)
+            if legacy:
+                shas = [x.strip() for x in (git(path, "rev-parse", "HEAD", "refs/remotes/origin/" + branch) or "").split()]
+                rep = max(rep, legacy_report([x for x in shas if re.fullmatch(r"[0-9a-f]{40}", x)]))
             if rep >= active or now - active < limit:
                 clear(sf)
                 continue
@@ -222,9 +278,14 @@ for d in dirs:
                 counts["waiting"] += 1
                 if not quiet:
                     out.append(f"WAITING {what}; asked {int((now - asked) // 60)}m ago")
+if os.environ.get("STALL_CHECK_DELAY"):   # tests: a run the hook's deadline kills
+    time.sleep(float(os.environ["STALL_CHECK_DELAY"]))
 for l in out:
     print(l)
 if not quiet:
     print(f"stall-check: {counts['risk']} worktree(s) at risk, {counts['ask']} ask, "
           f"{counts['owner']} owner, {counts['waiting']} waiting")
+sys.stdout.flush()
+for f, st in writes:
+    apply(f, st)
 PY

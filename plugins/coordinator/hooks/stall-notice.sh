@@ -2,7 +2,8 @@
 # Stall notice (#59). UserPromptSubmit (Claude Code) / PreInvocation via ag-chain.sh (Antigravity).
 # In a registered coordinator with unit dirs, at most every COORDINATOR_STALL_EVERY seconds
 # (default 900; state/<sid>/stall-checked) it runs scripts/stall-check.sh --quiet over those
-# units with the ledger, under an 8 s deadline, and passes on its ASK and OWNER lines:
+# units with the ledger, under an 8 s deadline, and passes on all its ASK and OWNER lines (a run
+# the deadline kills shows and records nothing):
 #   "Stall check: ASK <unit> <branch> ...; OWNER ... . ASK: send that worker ONE message ... "
 # Everything else, and any error: no output (Antigravity: {}). Local git only, no network.
 # COORDINATOR_STALL_CHECK=off switches it off.
@@ -36,7 +37,7 @@ pid=$!
 watch=$!
 wait "$pid" 2>/dev/null; rc=$?
 kill "$watch" 2>/dev/null
-lines="$(grep -E '^(ASK|OWNER) ' "$out" 2>/dev/null | head -n 5 | paste -sd '|' - | sed 's/|/ | /g')"
+lines="$(grep -E '^(ASK|OWNER) ' "$out" 2>/dev/null | paste -sd '|' - | sed 's/|/ | /g')"
 rm -f "$out"
 [[ $rc -eq 0 && -n "$lines" ]] || silent
 msg="Stall check: $lines. ASK: send that worker ONE message (commit and push the work, then report \"PR ready:\" or \"blocked:\"). OWNER: no answer since the ask: add one Owner queue line (audit.md, stall check)."

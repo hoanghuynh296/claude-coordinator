@@ -78,6 +78,16 @@ printf '1735689600 ready - abc1234\n' >"$COORDINATOR_HOME/state/agent-c/reports"
 o="$(run "$U")"
 has "a report older than the last work -> stalled, the report age shown" "$o" "claude/13-gamma"; has "the report age is shown" "$o" "last report "
 
+mkdir -p "$COORDINATOR_HOME/state/old-agent"
+printf '%s ready - %s\n' "$(date +%s)" "$(git -C "$C" rev-parse --short=7 HEAD)" >"$COORDINATOR_HOME/state/old-agent/reports"
+mv "$COORDINATOR_HOME/state/agent-c" "$w/agent-c.saved"
+o="$(run "$U")"; hasnt "a report from an older kit (no worktree file) naming the HEAD counts" "$o" "claude/13-gamma"
+rm -rf "$COORDINATOR_HOME/state/old-agent"; mv "$w/agent-c.saved" "$COORDINATOR_HOME/state/agent-c"
+o="$(printf '{"conversationId":"ag-c","workspacePaths":["%s"],"hookEventName":"PostToolUse","toolCall":{"id":"t","name":"send_message","args":{"Message":"blocked: x"}}}' "$B" | bash "$plugin/hooks/report-sent.sh")"
+[[ "$o" == '{}' && "$(cat "$COORDINATOR_HOME/state/ag-c/worktree" 2>/dev/null)" == "$B" ]] && ok "Antigravity: report-sent.sh records the worktree from workspacePaths" \
+  || bad "Antigravity worktree not recorded" "$o"
+rm -rf "$COORDINATOR_HOME/state/ag-c"
+
 echo "--- the ledger row, protected branches, group root, dry run"
 mkdir -p "$w/ledger"
 printf '| Unit | Released | Integration ahead by | In progress | Blocked on |\n|---|---|---|---|---|\n| app | v1 | 0 | #12 Agent: app-beta | nothing |\n| web | v1 | 0 | - | nothing |\n' >"$w/ledger/COORDINATION.md"
@@ -85,6 +95,20 @@ o="$(run "$U" --ledger "$w/ledger")"
 has "--ledger: an in-progress issue is checked, with its cell" "$o" "claude/12-beta $B: 1 uncommitted, 0 unpushed"
 has "--ledger: the cell names the worker" "$o" "in progress: #12 Agent: app-beta"
 hasnt "--ledger: a branch of no in-progress issue is skipped" "$o" "claude/13-gamma"
+lrow() { printf '| Unit | Released | Integration ahead by | In progress | Blocked on |\n|---|---|---|---|---|\n%s' "$1" >"$w/ledger/COORDINATION.md"; }
+lrow $'| web | v1 | 0 | #12 Agent: web-x | nothing |\n| app | v1 | 0 | #11 Agent: app-a | nothing |\n'
+o="$(run "$U" --ledger "$w/ledger")"; hasnt "--ledger: #12 in another unit's row does not count" "$o" "claude/12-beta"
+lrow $'| app | v1 | 0 | #12 merged; PR #12 open | nothing |\n'
+o="$(run "$U" --ledger "$w/ledger")"; hasnt "--ledger: \"#12 merged\" and \"PR #12\" are not in progress" "$o" "claude/12-beta"
+lrow $'| kit | v1 | 0 | #12 Agent: kit-b | nothing |\n'
+o="$(run "$U" --ledger "$w/ledger")"; hasnt "--ledger: an unknown unit name does not count" "$o" "claude/12-beta"
+printf '| Unit | Repo / path | Owns |\n|---|---|---|\n| kit | `o/app` | x |\n' >"$w/ledger/PROFILE.md"
+o="$(run "$U" --ledger "$w/ledger")"; has "--ledger: PROFILE.md maps the unit to this repo" "$o" "in progress: #12 Agent: kit-b"
+rm -f "$w/ledger/PROFILE.md"
+H="$(wt h claude/14-hex-95b239)"; echo h >"$H/f"; age "$H"
+lrow $'| app | v1 | 0 | #239 Agent: app-h; #95 Agent: app-i | nothing |\n'
+o="$(run "$U" --ledger "$w/ledger")"; hasnt "--ledger: only the branch's leading number counts (no hex suffix)" "$o" "claude/14-hex"
+lrow $'| app | v1 | 0 | #12 Agent: app-beta | nothing |\n| web | v1 | 0 | - | nothing |\n'
 echo z >"$U/dirty-main.txt"; age "$U"
 git -C "$U" worktree add -q "$U/.claude/worktrees/r" -b release/1.0 >/dev/null 2>&1; echo r >"$U/.claude/worktrees/r/x"; age "$U/.claude/worktrees/r"
 o="$(run "$U")"
@@ -114,6 +138,17 @@ o="$(COORDINATOR_STALL_EVERY=0 note cc-coord)"
 [[ -z "$o" ]] && ok "already asked, not yet 30 min -> silent" || bad "repeated the ask" "$o"
 o="$(COORDINATOR_STALL_EVERY=0 COORDINATOR_STALL_TIMEOUT=0 note cc-coord)"
 [[ -z "$o" ]] && ok "deadline hit -> silent, nothing on stderr (no \"Terminated\")" || bad "output at the deadline" "$o"
+rm -rf "$COORDINATOR_HOME/stall"
+o="$(COORDINATOR_STALL_EVERY=0 COORDINATOR_STALL_TIMEOUT=1 STALL_CHECK_DELAY=3 note cc-coord)"
+[[ -z "$o" && ! -d "$COORDINATOR_HOME/stall" ]] && ok "a run the deadline kills shows and records nothing" || bad "killed run" "$o $(ls "$COORDINATOR_HOME/stall" 2>&1)"
+o="$(COORDINATOR_STALL_EVERY=0 note cc-coord)"
+has "after a killed run: an ASK, not an OWNER for an ask never sent" "$o" "Stall check: ASK app claude/12-beta"
+rows=""; for n in 21 22 23 24 25 26; do X="$(wt "m$n" "claude/$n-many")"; echo m >"$X/f"; age "$X"; rows="$rows #$n Agent: m$n;"; done
+lrow "| app | v1 | 0 |$rows #12 Agent: app-beta | nothing |
+"
+o="$(COORDINATOR_STALL_EVERY=0 note cc-coord)"
+n="$(printf '%s' "$o" | grep -o 'ASK app claude/2[0-9]-many' | wc -l | tr -d ' ')"
+[[ "$n" == 6 ]] && ok "more than 5 ASKs -> all shown" || bad "shown $n of 6 asks" "$o"
 o="$(note lane-agent)"; [[ -z "$o" ]] && ok "unregistered session -> silent" || bad "spoke to an agent" "$o"
 o="$(COORDINATOR_STALL_CHECK=off COORDINATOR_STALL_EVERY=0 note cc-coord)"; [[ -z "$o" ]] && ok "COORDINATOR_STALL_CHECK=off -> silent" || bad "off ignored" "$o"
 o="$(printf 'not json' | bash "$plugin/hooks/stall-notice.sh" 2>&1)"; [[ -z "$o" ]] && ok "bad input -> silent" || bad "bad input" "$o"
