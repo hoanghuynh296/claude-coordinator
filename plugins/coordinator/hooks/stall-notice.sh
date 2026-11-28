@@ -7,6 +7,7 @@
 # Everything else, and any error: no output (Antigravity: {}). Local git only, no network.
 # COORDINATOR_STALL_CHECK=off switches it off.
 set -u
+exec 2>/dev/null   # silent on every error, also bash's "Terminated" for the reaped deadline watcher
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
 input="$(cat)"
