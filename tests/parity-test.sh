@@ -100,6 +100,19 @@ ag "kit-notice: rotate line already given at start -> {}"  kit-notice.sh '{}' "$
 printf '%s' "$(start ag-coord2 "$L")" | COORDINATOR_AG_LINK="$w/no-link" bash "$hooks/session-start.sh" >/dev/null
 COORDINATOR_AG_LINK="$w/aglink" ag "kit-notice: newer kit installed since the start -> injectSteps" kit-notice.sh '~{"injectSteps":[{"systemMessage":{"systemMessage":"Coordinator kit ' "$(pre_kn ag-coord2)"
 
+echo "--- PreInvocation: stall-notice.sh (stall-check-test.sh has the script and the Claude Code side)"
+SU="$w/stall-unit"; git init -q -b main "$SU"; SU="$(cd "$SU" && pwd -P)"
+GIT_COMMITTER_DATE=2026-01-01T00:00:00 git -C "$SU" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+git -C "$SU" worktree add -q "$SU/wt" -b claude/7-x; echo x >"$SU/wt/f"
+touch -t 202601010000 "$SU/wt/f" "$(git -C "$SU/wt" rev-parse --git-path index)" "$(git -C "$SU/wt" rev-parse --git-path logs/HEAD)" 2>/dev/null
+bash "$plugin/scripts/register.sh" ag-stall "$L" "$SU" >/dev/null
+mkdir -p "$w/ledger2"; printf '| Unit | In progress |\n|---|---|\n| stall-unit | #7 Agent: x |\n' >"$w/ledger2/COORDINATION.md"
+bash "$plugin/scripts/register.sh" ag-stall2 "$w/ledger2" "$SU" >/dev/null
+ag "stall-notice: unregistered -> {}"                   stall-notice.sh '{}' "$(pre_kn ag-other)"
+ag "stall-notice: stalled worker (not in the ledger) -> {}" stall-notice.sh '{}' "$(pre_kn ag-stall)"
+COORDINATOR_STALL_EVERY=0 ag "stall-notice: stalled worker of an in-progress issue -> injectSteps ASK" stall-notice.sh '~{"injectSteps":[{"systemMessage":{"systemMessage":"Stall check: ASK stall-unit claude/7-x' "$(pre_kn ag-stall2)"
+COORDINATOR_STALL_EVERY=0 ag "stall-notice: asked already -> {}" stall-notice.sh '{}' "$(pre_kn ag-stall2)"
+
 echo "--- PostToolUse run_command: merge-reminder.sh (silent on Antigravity, records the merge)"
 cmd() { printf '{"conversationId":"%s","cwd":"%s","hookEventName":"PostToolUse","toolCall":{"id":"t","name":"run_command","args":{"CommandLine":"%s"}}}' "$1" "$w" "$2"; }
 ag "merge-reminder: merge -> {} (documented silence)" merge-reminder.sh '{}' "$(cmd ag-coord 'gh pr merge 12 -R o/r --merge')"

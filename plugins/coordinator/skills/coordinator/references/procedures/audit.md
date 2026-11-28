@@ -79,6 +79,15 @@ working day, before every handover, and whenever the ledger feels wrong.
       else 0.10.0). List every **Upgrade** item of README "Changes" for each later release
       that is not done, do them (owner-only ones go to the owner queue), then set `Kit:` to the
       release they reach. Report: running kit, `Kit:`, the steps done and the steps left.
+15. **Stalled workers** (both runtimes; the stall notice hook also runs it on owner turns, at
+    most every 15 minutes): `bash "<plugin>/scripts/stall-check.sh" <each unit repo> --ledger
+    <ledger-dir>`. It flags a worktree of an "In progress" issue with uncommitted or unpushed
+    work, no work and no report for 30 minutes (local git and the reports `report-sent.sh`
+    records; no network). `ASK` → send that worker ONE message: commit and push, then report
+    `PR ready:` or `blocked:`. `OWNER` (30 minutes after the ask, nothing since) → one Owner
+    queue line `Stalled: <worker>, <unit> <branch>, <n> uncommitted / <m> unpushed`. `WAITING`
+    and `ESCALATED` need nothing; the record clears once the worker works or reports. #10's
+    report guard stays the Claude Code agent-side check.
 
 Commit the ledger (`ledger-commit.sh`). Report in at most 8 lines: what was wrong, what you fixed, what
 needs the owner.
