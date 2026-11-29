@@ -50,8 +50,9 @@ bash plugins/coordinator/scripts/ag-install.sh --check    # changes nothing: "ok
 ```
 
 It refuses a clone with local changes, a tag whose two manifests do not both give its version,
-and a real folder at the link (move it aside). The checkout the link pointed at before is left
-as it was. `--tag vX.Y.Z` installs an older release, `--dry-run` only says what it would do.
+a real folder at the link (move it aside), a `--dir` whose `origin` is not `--repo`, and a `--dir`
+in another git repo. A run that failed can simply be run again: the first run moves its clone into
+place only after the checkout. The checkout the link pointed at before is left as it was. `--tag vX.Y.Z` installs an older release, `--dry-run` only says what it would do.
 Start a new Antigravity conversation afterwards: hooks and the skill are read at its start.
 
 ### Releasing the kit
@@ -260,6 +261,17 @@ lane jobs; run it locally with the template path when a change touches `bootstra
 
 ## Changes
 
+- **Unreleased**: `ag-install.sh` can be run again after a failed first run (#85, v0.14.0). It
+  cloned with `--no-checkout` straight into `--dir`, so a run that died before the checkout
+  (unknown `--tag`, manifest mismatch, interrupt) made every later run say "has local changes".
+  It now clones and checks out in a temp folder next to `--dir`, moved into place last and removed
+  on failure (a `kill -9` can leave `<dir>.new.*`, safe to delete); a clone the old script left
+  without an index and without files is completed. A clone with local changes is still refused.
+  Also: a relative `--dir` is made absolute and success is reported only when the link resolves;
+  refused are a clone whose `origin` is not `--repo` and a `--dir` that is part of or inside
+  another git repo. `ag-install-test.sh` covers it.
+  **Upgrade:** none per project; on the Mac mini, run the new `ag-install.sh` at the release (also after
+  a failed run; nothing to delete first).
 - **Unreleased**: lean agent tools reach existing unit repos (#56, release group "Upgrades and
   parity", v0.14.0). No existing repo had `.claude/lean-tools.lock.json`, and agent first calls
   still cost 73-85k tokens (a lean set saves about 25k per call). `references/profile.md` and the

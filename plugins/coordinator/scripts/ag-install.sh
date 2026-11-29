@@ -11,6 +11,10 @@
 # two manifests (plugin.json, .claude-plugin/plugin.json) do not both give its version, check out
 # the tag, then repoint the link. The link must be a symlink or absent: a real folder there is
 # refused (move it aside yourself). The checkout the link pointed at before is left alone.
+# The first run clones and checks out in a temp folder next to --dir and moves it into place last,
+# so a failed run leaves nothing there and can be run again; a clone an older kit's failed first
+# run left (nothing checked out yet) is completed. Refused: a --dir whose origin is not --repo, a
+# --dir that is part of or inside another git repo, a --dir that is no folder.
 # One line: "ag-install: <link> -> <target> at <tag> (was <old target> <old ref>)". Exit 0 done,
 # 1 refused or failed, 2 usage.
 # --check changes nothing: "ag-install: <link> -> <target>: <ref> (latest <tag>): ok|STALE",
@@ -22,7 +26,7 @@ dir="${COORDINATOR_AG_DIR:-$HOME/.gemini/coordinator-kit}"
 link="${COORDINATOR_AG_LINK:-$HOME/.gemini/config/plugins/coordinator}"
 repo="${COORDINATOR_AG_REPO:-https://github.com/hoanghuynh296/claude-coordinator.git}"
 tag=""; check=0; dry=0
-usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --tag) tag="${2:-}"; [[ -n "$tag" ]] || usage; shift 2 ;;
@@ -52,6 +56,33 @@ where_at() {
   if [[ -n "$t" ]]; then echo "v$t$s"; else echo "detached $(git -C "$d" rev-parse --short HEAD)$s"; fi
 }
 
+# repo_id <url or path>: the same text for the same repo (a local path may be relative or a link)
+repo_id() {
+  local r="${1#file://}" p
+  while [[ "$r" == ?*/ ]]; do r="${r%/}"; done
+  for p in "$r" "$r.git"; do
+    if [[ -d "$p" ]]; then (CDPATH='' cd -- "$p" && pwd -P); return; fi
+  done
+  echo "${r%.git}"
+}
+
+# unchanged <clone>: no local changes. A clone with no index yet (clone --no-checkout, then the run
+# died) has none when there is nothing in it but .git; git status would call every file deleted.
+unchanged() {
+  local d="$1" i out
+  i="$(git -C "$d" rev-parse --git-path index)" || return 1
+  [[ "$i" == /* ]] || i="$d/$i"
+  if [[ -e "$i" ]]; then out="$(git -C "$d" status --porcelain)" || return 1
+  else out="$(find "$d/." -mindepth 1 -maxdepth 1 ! -name .git)" || return 1; fi
+  [[ -z "$out" ]]
+}
+
+tmp=""
+cleanup() { if [[ -n "$tmp" ]]; then rm -rf "${tmp:?}"; fi; }
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+
 old_target=""; [[ -L "$link" ]] && old_target="$(cd "$link" 2>/dev/null && pwd -P || readlink "$link")"
 
 if (( check )); then
@@ -66,14 +97,38 @@ fi
 
 if [[ -e "$link" && ! -L "$link" ]]; then die "$link is a real folder, not a link: move it aside, then run again"; fi
 
+# an absolute --dir, so that the link to it resolves from the link's own folder
+[[ "$dir" == /* ]] || dir="$PWD/$dir"
+while [[ "$dir" == ?*/ ]]; do dir="${dir%/}"; done
 if [[ -d "$dir" ]]; then
-  git -C "$dir" rev-parse --git-dir >/dev/null 2>&1 || die "$dir exists and is not a git clone"
-  [[ -z "$(git -C "$dir" status --porcelain)" ]] || die "$dir has local changes: it must be a release checkout, not a working copy"
+  dir="$(CDPATH='' cd -- "$dir" && pwd)" || die "cannot enter $dir"
+  up="$(dirname "$(cd "$dir" && pwd -P)")"
+else
+  [[ ! -e "$dir" && ! -L "$dir" ]] || die "$dir exists and is not a folder"
+  case "/$dir/" in */./*|*/../*) die "$dir: give --dir without . and .. (it does not exist yet)" ;; esac
+  up="$(dirname "$dir")"
+  while [[ ! -d "$up" ]]; do up="$(dirname "$up")"; done
+fi
+if git -C "$up" rev-parse --git-dir >/dev/null 2>&1; then
+  die "$dir is inside another git repo ($(git -C "$up" rev-parse --show-toplevel 2>/dev/null || echo "$up")): give a --dir outside it"
+fi
+
+if [[ -d "$dir" ]]; then
+  [[ "$(git -C "$dir" rev-parse --is-inside-work-tree 2>/dev/null)" == true ]] || die "$dir exists and is not a git clone"
+  origin="$(git -C "$dir" config --get remote.origin.url || true)"
+  [[ -n "$origin" ]] || die "$dir has no origin: it must be a clone of $repo"
+  [[ "$(repo_id "$origin")" == "$(repo_id "$repo")" ]] || die "$dir is a clone of $origin, not of $repo: give another --dir, or that --repo"
+  unchanged "$dir" || die "$dir has local changes: it must be a release checkout, not a working copy"
   (( dry )) || git -C "$dir" fetch --quiet --tags --force origin || die "fetch failed in $dir"
   src="$dir"
 else
   src=""
-  if (( ! dry )); then git clone --quiet --no-checkout "$repo" "$dir" || die "clone of $repo failed"; src="$dir"; fi
+  if (( ! dry )); then
+    mkdir -p "$(dirname "$dir")" || die "cannot create $(dirname "$dir")"
+    tmp="$(mktemp -d "$dir.new.XXXXXX")" || die "cannot create a temp folder next to $dir"
+    git clone --quiet --no-checkout "$repo" "$tmp/kit" || die "clone of $repo failed"
+    src="$tmp/kit"
+  fi
 fi
 
 if [[ -n "$src" ]]; then
@@ -95,7 +150,13 @@ if (( dry )); then
   echo "ag-install: dry run: would check out $tag in $dir and link $link -> $new_target (was $was)"
   exit 0
 fi
-git -C "$dir" -c advice.detachedHead=false checkout --quiet --detach "refs/tags/$tag" || die "checkout of $tag failed in $dir"
+git -C "$src" -c advice.detachedHead=false checkout --quiet --detach "refs/tags/$tag" || die "checkout of $tag failed in $dir"
+if [[ "$src" != "$dir" ]]; then
+  [[ ! -e "$dir" && ! -L "$dir" ]] || die "$dir appeared during the clone: run again"
+  mv "$src" "$dir" || die "cannot move the new clone to $dir"
+fi
+[[ -f "$new_target/plugin.json" ]] || die "$new_target has no plugin.json after the checkout: link not changed"
 mkdir -p "$(dirname "$link")"
 ln -sfn "$new_target" "$link"
+[[ "$link/plugin.json" -ef "$new_target/plugin.json" ]] || die "$link does not resolve to $new_target"
 echo "ag-install: $link -> $new_target at $tag (was $was)"
