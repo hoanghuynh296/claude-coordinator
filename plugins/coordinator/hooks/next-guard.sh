@@ -3,8 +3,9 @@
 # "PR #N merged. Next: ..." (merge-reminder.sh records it, next-sent.sh clears it), the end of
 # the turn is blocked with a reason naming each PR and the message format.
 # No endless loop: at most MAX_BLOCKS (default 3, env COORDINATOR_NEXT_MAX_BLOCKS) blocks in
-# one turn (counted while stop_hook_active is true); after that the stop is allowed with a
-# warning, and the next turn blocks again. Unregistered sessions: no output.
+# one turn (turn_blocks in lib.sh; a PR merged during the turn starts the count again); after that
+# every stop of the turn is allowed with a warning, also when another Stop hook blocks it, and the
+# next turn blocks again. Unregistered sessions: no output.
 set -u
 
 # shellcheck source=lib.sh
@@ -16,18 +17,13 @@ sid="$(hook_sid "$input")" || exit 0
 ag=0; is_antigravity "$input" && ag=1
 silent() { (( ag )) && printf '{"decision":"stop"}\n'; exit 0; }
 registration_file "$sid" >/dev/null || silent
+d="$(state_dir "$sid")" || silent
+count="$(turn_blocks "$input" "$d/stop-blocks")"
 pending="$(pending_keys "$sid")"
 [[ -n "$pending" ]] || silent
 
-d="$(state_dir "$sid")" || silent
 max="${COORDINATOR_NEXT_MAX_BLOCKS:-3}"
 [[ "$max" =~ ^[0-9]+$ ]] || max=3
-active="$(json_get "$input" stop_hook_active)"
-[[ -z "$active" ]] && active="$(json_get "$input" continuationActive)"
-count=0
-if [[ "$active" == "true" && -f "$d/stop-blocks" ]]; then
-  count="$(cat "$d/stop-blocks" 2>/dev/null)"; [[ "$count" =~ ^[0-9]+$ ]] || count=0
-fi
 
 prs=""; lines=""
 while read -r key; do
@@ -38,7 +34,6 @@ done <<<"$pending"
 prs="${prs%, }"
 
 if (( count >= max )); then
-  rm -f "$d/stop-blocks"
   msg="Coordinator: ${prs} merged without a Next message to the author; the agent is waiting and will stay idle. Stop allowed after ${max} blocks. Send it next turn, or clear it with scripts/next-clear.sh and a reason."
   if (( ag )); then
     printf '{"decision":"stop","reason":%s}\n' "$(json_string "$msg")"

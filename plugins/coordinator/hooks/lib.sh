@@ -86,12 +86,42 @@ reg_values() {
 # Per-session hook state of a registered coordinator: $COORD_HOME/state/<session_id>/
 #   pending-next   one line per merged PR still waiting for "PR #N merged. Next: ..":
 #                  "<owner/repo>#<N> <UTC time>" (the key is the first field)
-#   stop-blocks    how many times the Stop hook has blocked in the current turn
+#   stop-blocks    how many times next-guard.sh has blocked in the current turn
+#   rotation-blocks  the same for rotation-guard.sh
 state_dir() {
   local sid="$1"
   [[ "$sid" =~ ^[A-Za-z0-9_-]+$ ]] || return 1
   local d="$COORD_HOME/state/$sid"
   mkdir -p "$d" && printf '%s' "$d"
+}
+
+# stop_continues <json> -> 0 when this stop follows one that a Stop hook blocked in the same turn:
+# stop_hook_active (Claude Code) or continuationActive (Antigravity) is true. Only when the input
+# has neither field, Antigravity's executionNum above 0 says the same.
+stop_continues() {
+  local v re='"(stop_hook_active|continuationActive)"[[:space:]]*:'
+  if [[ "$1" =~ $re ]]; then
+    v="$(json_get "$1" stop_hook_active)"
+    [[ -z "$v" ]] && v="$(json_get "$1" continuationActive)"
+    [[ "$v" == true ]]
+  else
+    v="$(json_get "$1" executionNum)"
+    [[ "$v" =~ ^[1-9][0-9]*$ ]]
+  fi
+}
+
+# turn_blocks <json> <counter file> -> how often this guard has blocked in the current turn. The
+# first stop of a turn clears the counter. A guard that allows a stop at its cap keeps it:
+# another Stop hook can block that same stop, and the count must outlive that (#84).
+turn_blocks() {
+  local c=0
+  if stop_continues "$1"; then
+    [[ -f "$2" ]] && c="$(cat "$2" 2>/dev/null)"
+    [[ "$c" =~ ^[0-9]+$ ]] || c=0
+  else
+    rm -f "$2"
+  fi
+  printf '%s' "$c"
 }
 
 # valid_key <owner/repo#N>

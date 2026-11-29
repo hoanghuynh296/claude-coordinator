@@ -70,6 +70,8 @@ line="$(cc --profile "$ledger")" || line="$(cc)" || silent
 read -r _ ctx soft hard level _ <<<"$line"
 [[ "$ctx" =~ ^[0-9]+$ && "$soft" =~ ^[0-9]+$ && "$hard" =~ ^[0-9]+$ ]] || silent
 d="$(state_dir "$sid")" || silent
+# Blocks so far in this turn; the first stop of a turn clears the count, whatever it ends in.
+count=0; [[ "$mode" == stop ]] && count="$(turn_blocks "$input" "$d/rotation-blocks")"
 if [[ "$level" != SOFT && "$level" != HARD ]]; then
   rm -f "$d/rotation-blocks" "$d/rotation-letthrough"
   silent
@@ -201,13 +203,6 @@ allow() { # message: let the stop through with a warning
   exit 0
 }
 head="Coordinator at $(k "$ctx") / hard $(k "$hard"): rotate in this turn"
-# Blocks in this turn: counted while stop_hook_active is true (as next-guard.sh does).
-active="$(json_get "$input" stop_hook_active)"
-[[ -z "$active" ]] && active="$(json_get "$input" continuationActive)"
-count=0
-if [[ "$active" == "true" && -f "$d/rotation-blocks" ]]; then
-  count="$(cat "$d/rotation-blocks" 2>/dev/null)"; [[ "$count" =~ ^[0-9]+$ ]] || count=0
-fi
 if [[ -n "$agents" ]] && (( count >= 1 )); then
   allow "$head once the background subagent(s) have reported: $agents. Stop let through to wait for them."
 fi
@@ -223,7 +218,6 @@ if [[ -z "$agents" ]] && { [[ -n "$pending" ]] || (( ciwatch > 0 )); }; then
 fi
 max="${COORDINATOR_ROTATE_MAX_BLOCKS:-3}"; [[ "$max" =~ ^[0-9]+$ ]] || max=3
 if (( count >= max )); then
-  rm -f "$d/rotation-blocks"
   allow "$head; stop allowed after $max blocks. Rotate on the next owner turn."
 fi
 echo $((count + 1)) >"$d/rotation-blocks"

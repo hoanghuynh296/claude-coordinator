@@ -210,5 +210,75 @@ python3 -I -c 'import json,sys; d=json.loads(sys.argv[1]); assert len(d["injectS
 has  "ag-chain prompt: {} when quiet"      '{}' "$(printf '{"conversationId":"ag-ok","hookEventName":"PreInvocation","lastUserInput":"hi"}' | bash "$hooks/ag-chain.sh" prompt ci-watch-reminder.sh rotation-guard.sh:prompt)"
 none "ag-chain: unknown hook names skipped" "$(printf '{}' | bash "$hooks/ag-chain.sh" prompt '../x.sh' | tr -d '{}\n')"
 
+echo "--- next-guard and rotation-guard out of phase (#84): the caps hold within the turn"
+# One turn on a running coordinator: both Stop hooks on each stop, blocked while either blocks.
+# turn_cc|turn_ag <sid> <event> [stop fields of the continued stops]: <event> runs after the
+# first blocked stop. Prints "<stops> <rotation blocks>r <next blocks>n", "TRAPPED" at 16 stops.
+merge_now() { pending_add "$1" "${2:-o/r#84}"; }
+cross_hard() { if [[ "$1" == ag-* ]]; then agt "$1" 460000; else transcript "$1" 460000 "" "$owner2"; fi; }
+nothing() { :; }
+owner2='{"type":"user","uuid":"u-owner-2","origin":{"kind":"human"},"message":{"role":"user","content":"go on"}}'
+turn_cc() {
+  local i in r n rb=0 nb=0 act=false
+  for ((i = 1; i <= 16; i++)); do
+    in="$(printf '{"session_id":"%s","transcript_path":"%s","hook_event_name":"Stop","stop_hook_active":%s}' "$1" "$(tp "$1")" "$act")"
+    n="$(printf '%s' "$in" | bash "$hooks/next-guard.sh")"; r="$(printf '%s' "$in" | bash "$hooks/rotation-guard.sh" stop)"
+    [[ "$n" == *'"decision":"block"'* ]] && nb=$((nb+1))
+    [[ "$r" == *'"decision":"block"'* ]] && rb=$((rb+1))
+    [[ "$n$r" == *'"decision":"block"'* ]] || { echo "$i ${rb}r ${nb}n"; return; }
+    (( i == 1 )) && "$2" "$1"
+    act=true
+  done
+  echo "TRAPPED ${rb}r ${nb}n"
+}
+turn_ag() { # through ag-chain.sh, as hooks.json runs it; only the number of stops is visible
+  local i o f='"continuationActive":false'
+  for ((i = 1; i <= 16; i++)); do
+    o="$(printf '{"conversationId":"%s","hookEventName":"Stop",%s}' "$1" "$f" | bash "$hooks/ag-chain.sh" stop next-guard.sh rotation-guard.sh:stop report-guard.sh)"
+    [[ "$o" == *'"decision":"continue"'* ]] || { echo "$i"; return; }
+    (( i == 1 )) && "$2" "$1"
+    f="${3:-\"continuationActive\":true}"; f="${f//@/$i}"
+  done
+  echo TRAPPED
+}
+eq() { [[ "$2" == "$3" ]] && ok "$1" || bad "$1 (want: $2)" "$3"; }
+st() { printf '%s' "$COORDINATOR_HOME/state/$1"; }
+stale() { mkdir -p "$(st "$1")"; echo u-owner-0 >"$(st "$1")/rotation-letthrough"; }
+
+reg o-fresh; transcript o-fresh 460000 "" "$owner2"
+eq   "merge after the first rotation block, no let-through file" "5 1r 3n" "$(turn_cc o-fresh merge_now)"
+reg o-stale; transcript o-stale 460000 "" "$owner2"; stale o-stale
+eq   "... with a stale let-through file: turn ends"   "5 3r 3n" "$(turn_cc o-stale merge_now)"
+eq   "... the next turn has the full caps again"      "4 3r 3n" "$(turn_cc o-stale nothing)"
+for v in fresh stale; do
+  reg "o-x$v"; transcript "o-x$v" 320000 "" "$owner2"; [[ $v == stale ]] && stale "o-x$v"; merge_now "o-x$v"
+  want="4 0r 3n"; [[ $v == stale ]] && want="5 3r 3n"
+  eq "past hard after the first Next block, let-through $v: turn ends" "$want" "$(turn_cc "o-x$v" cross_hard)"
+done
+stale o-stale
+eq   "same with the python3 JSON path" "4 3r 3n" "$(export COORDINATOR_NO_JQ=1; turn_cc o-stale nothing)"
+# A cap used up in one turn never counts in the next, whatever its first stop was.
+reg o-left; transcript o-left 460000 "" "$owner2"; turn_cc o-left nothing >/dev/null
+transcript o-left 320000 "" "$owner2"; none "next turn: first stop below hard" "$(stop o-left false)"
+transcript o-left 460000 "" "$owner2"
+has  "... past hard at its second stop: full cap (blocks)" '"decision":"block"' "$(stop o-left true)"
+echo 3 >"$(st o-left)/stop-blocks"
+printf '{"session_id":"o-left","stop_hook_active":false}' | bash "$hooks/next-guard.sh" >/dev/null
+[[ ! -f "$(st o-left)/stop-blocks" ]] && ok "next-guard: first stop of a turn clears an old count, also with nothing pending" || bad "old stop-blocks kept"
+
+for v in fresh stale; do
+  reg "ag-o$v"; agt "ag-o$v" 460000; [[ $v == stale ]] && stale "ag-o$v"
+  eq "ag-chain: merge after the first block, let-through $v: turn ends" 5 "$(turn_ag "ag-o$v" merge_now)"
+  eq "ag-chain: ... the next turn has the full caps again ($v)" 4 "$(turn_ag "ag-o$v" nothing)"
+  reg "ag-x$v"; agt "ag-x$v" 320000; [[ $v == stale ]] && stale "ag-x$v"; merge_now "ag-x$v"
+  eq "ag-chain: past hard after the first Next block, let-through $v: turn ends" 5 "$(turn_ag "ag-x$v" cross_hard)"
+done
+reg ag-num; agt ag-num 460000
+eq   "ag-chain: no continuationActive, executionNum counts" 5 "$(turn_ag ag-num merge_now '"executionNum":@')"
+echo 3 >"$(st ag-num)/rotation-blocks"
+has  "ag: executionNum 0 is the first stop of a turn" '"decision":"continue"' "$(printf '{"conversationId":"ag-num","hookEventName":"Stop","executionNum":0}' | bash "$hooks/rotation-guard.sh" stop)"
+echo 3 >"$(st ag-num)/rotation-blocks"
+has  "ag: continuationActive false wins over executionNum" '"decision":"continue"' "$(printf '{"conversationId":"ag-num","hookEventName":"Stop","executionNum":4,"continuationActive":false}' | bash "$hooks/rotation-guard.sh" stop)"
+
 echo "$pass passed, $failn failed"
 [[ $failn -eq 0 ]]
