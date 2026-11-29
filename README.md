@@ -260,6 +260,20 @@ lane jobs; run it locally with the template path when a change touches `bootstra
 
 ## Changes
 
+- **Unreleased**: the Stop guards no longer trap a turn (#84, v0.14.0). `next-guard.sh` and
+  `rotation-guard.sh` deleted their own block count when they let a stop through at the cap; when
+  the other guard blocked that same stop, the count began again, so out of phase (a merge after the
+  first rotation block, or hard crossed after the first Next block) they alternated without end. The
+  count now lasts the whole turn and only the first stop of a turn clears it (`stop_continues`
+  and `turn_blocks` in `lib.sh`); an old count no longer carries over into a later turn either. Limits
+  are unchanged: 3 blocks per guard and turn, a PR merged during the turn starting the Next count again.
+  Antigravity: its hook docs say Stop input has `continuationActive` (true after a Stop hook kept
+  the turn going); when the field is missing, `executionNum` above 0 counts as that. No live
+  Antigravity run; both fields are `UNVERIFIED` there, and input with neither field is not capped.
+  `rotation-guard-test.sh` runs both guards out of phase, with and without a stale let-through
+  file, directly and through `ag-chain.sh`.
+  **Upgrade:** none beyond the kit install. A running Claude Code session keeps its loaded
+  hooks: rotate the coordinator onto the new kit (step 1 of the list below).
 - **Unreleased**: lean agent tools reach existing unit repos (#56, release group "Upgrades and
   parity", v0.14.0). No existing repo had `.claude/lean-tools.lock.json`, and agent first calls
   still cost 73-85k tokens (a lean set saves about 25k per call). `references/profile.md` and the

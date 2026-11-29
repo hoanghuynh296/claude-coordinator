@@ -237,7 +237,7 @@ turn_ag() { # through ag-chain.sh, as hooks.json runs it; only the number of sto
     o="$(printf '{"conversationId":"%s","hookEventName":"Stop",%s}' "$1" "$f" | bash "$hooks/ag-chain.sh" stop next-guard.sh rotation-guard.sh:stop report-guard.sh)"
     [[ "$o" == *'"decision":"continue"'* ]] || { echo "$i"; return; }
     (( i == 1 )) && "$2" "$1"
-    f="${3:-\"continuationActive\":true}"; f="${f//N/$i}"
+    f="${3:-\"continuationActive\":true}"; f="${f//@/$i}"
   done
   echo TRAPPED
 }
@@ -274,7 +274,7 @@ for v in fresh stale; do
   eq "ag-chain: past hard after the first Next block, let-through $v: turn ends" 5 "$(turn_ag "ag-x$v" cross_hard)"
 done
 reg ag-num; agt ag-num 460000
-eq   "ag-chain: no continuationActive, executionNum counts" 5 "$(turn_ag ag-num merge_now '"executionNum":N')"
+eq   "ag-chain: no continuationActive, executionNum counts" 5 "$(turn_ag ag-num merge_now '"executionNum":@')"
 echo 3 >"$(st ag-num)/rotation-blocks"
 has  "ag: executionNum 0 is the first stop of a turn" '"decision":"continue"' "$(printf '{"conversationId":"ag-num","hookEventName":"Stop","executionNum":0}' | bash "$hooks/rotation-guard.sh" stop)"
 echo 3 >"$(st ag-num)/rotation-blocks"
