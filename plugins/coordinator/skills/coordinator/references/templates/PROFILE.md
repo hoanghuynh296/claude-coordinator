@@ -12,9 +12,9 @@ Last reviewed: {{DATE}}
 
 ## 2. Units
 
-| Unit | Repo / path | Owns | Model per runtime | Session | Gate (must be green to merge) | Released by | Release |
-|---|---|---|---|---|---|---|---|
-| <name> | <owner/repo or dir/**> | <what> | Claude: <model>, <effort>; Antigravity: <model> | <standing or per-issue> | <CI check that must be green, e.g. CI `tests` green; manual check if any> | <owner or coordinator> | <by feature group; ceiling 2 weeks or 15 PRs> |
+| Unit | Repo / path | Owns | Model per runtime | Tools | Session | Gate (must be green to merge) | Released by | Release |
+|---|---|---|---|---|---|---|---|---|
+| <name> | <owner/repo or dir/**> | <what> | Claude: <model>, <effort>; Antigravity: <model> | <none, or groups kept> | <standing or per-issue> | <CI check that must be green, e.g. CI `tests` green; manual check if any> | <owner or coordinator> | <by feature group; ceiling 2 weeks or 15 PRs> |
 
 Model per runtime: each runtime names its own model (Antigravity runs no `claude-*` model);
 write "Antigravity: not used" when the unit never runs there.
@@ -25,7 +25,10 @@ safety net only: past it, no new feature work in that unit until the group is sp
 
 Tools (what each unit's agents keep; every other optional group of `scripts/agent-tools.json`
 is off, written by `install-guards.sh --tools "<groups>"` into the unit repo's committed
-`.claude/settings.json` and `.claude/lean-tools.lock.json`): <unit>: <none | browser semi-design | ios-simulator | ...>.
+`.claude/settings.json` and `.claude/lean-tools.lock.json`). Defaults: `none` for an API, docs
+or CLI unit; `browser semi-design` for web UI; `ios-simulator` for iOS; plus `cloudflare` for a
+unit that deploys to Cloudflare. Lanes of one repo share one file: install the union of their
+groups. An agent that misses a tool reports "blocked: need tool <group>".
 
 Agent session names: "Agent: <unit>" (per-issue: "Agent: <unit> #<issue>").
 Every session sits at the top level of the sidebar, each agent in its own worktree: whoever

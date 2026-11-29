@@ -492,6 +492,47 @@ PY
 grep -q kit_line "$plugin/hooks/session-start.sh" && grep -q kit_notice "$plugin/hooks/kit-notice.sh" && grep -q 'Kit upgrade' "$skill/references/procedures/audit.md" \
   && grep -q 'Coordinator kit unit only' "$skill/references/procedures/milestone-close.md" \
   && ok "kit version notice, audit step and release message are wired" || bad "kit upgrade path incomplete (session-start kit_line, audit 'Kit upgrade', milestone-close kit step)"
+# Lean tools rollout (#56): defaults per unit kind in profile.md and the template, a Tools column,
+# the audit flag, the agent's report, and one ordered upgrade list that names every needed step.
+tpl="$skill/references/templates/PROFILE.md"
+has references/profile.md '| API, docs, CLI | `none` |' && has references/profile.md '| web UI | `browser semi-design` |' \
+  && has references/profile.md '| iOS app | `ios-simulator` |' && has references/profile.md 'deploys to Cloudflare (any kind) | .*`cloudflare`' \
+  && ok "profile.md: default tool groups per unit kind" || bad "profile.md lacks the default tool groups"
+python3 -I - "$tpl" <<'PY' && ok "PROFILE template: Tools column and defaults" || bad "PROFILE template lacks the Tools column or the defaults"
+import sys
+t = open(sys.argv[1], encoding="utf-8").read()
+rows = t[t.index("| Unit | Repo / path |"):].split("\n")[:3]
+assert len({r.count("|") for r in rows}) == 1 and "| Tools |" in rows[0]
+flat = " ".join(t.split())
+for d in ("`none` for an API, docs or CLI unit", "`browser semi-design` for web UI", "`ios-simulator` for iOS", "plus `cloudflare` for a unit that deploys"):
+    assert d in flat, d
+PY
+has references/procedures/audit.md 'cat-file -e' && has references/procedures/audit.md 'no lean tools' \
+  && has references/procedures/audit.md 'claude-coordinator#56' && has references/procedures/audit.md '"Upgrade to 0.14.0" step 6' \
+  && has references/templates/unit-brief.md 'blocked: need tool <group>' \
+  && ok "audit flags a unit without the lock; the brief reports a missing tool" || bad "audit lean-tools flag or brief report missing"
+python3 -I - "$root/README.md" <<'PY' && ok "the 0.14.0 upgrade list is complete and in order" || bad "the 0.14.0 upgrade list lacks a step or is out of order"
+import re, sys
+text = open(sys.argv[1], encoding="utf-8").read()
+part = text.split("**Upgrade to 0.14.0", 1)[1].split("\n- ", 1)[0]
+steps = re.split(r"^  (\d)\. ", part, flags=re.M)
+assert steps[1::2] == [str(i) for i in range(1, 9)], steps[1::2]
+need = [("ag-install.sh --check", "all unit dirs", "--no-guard"),
+        ('"Integration limit" to "Release"', "Antigravity:", "`Tools` column", "Owner approves merges into:", "DECISIONS.md"),
+        ("#### Group", "Integration ahead by", "Pending starts"),
+        ("install-guards.sh <ledger-dir>",),
+        ('install-guards.sh --agent "<project>" <unit>', "Your coordinator is the session"),
+        ('install-guards.sh --tools "<groups>" <worktree>', "--adopt-existing", "lean-tools.lock.json"),
+        ("need tool <group>",),
+        ("step 13", "step 14", "step 15", "Kit: 0.14.0")]
+for body, words in zip(steps[2::2], need):
+    flat = " ".join(body.split())
+    for x in words:
+        assert x in flat, x
+# every issue whose entry has real upgrade steps is in the list
+for i in ("#10", "#38", "#50", "#53", "#54", "#56", "#57", "#58", "#59", "#64"):
+    assert re.search(re.escape(i) + r"\b", part), i
+PY
 n=$(python3 -I -c 'import sys; print(len(open(sys.argv[1], encoding="utf-8").read()))' "$skill/SKILL.md")
 [ "$n" -le 12000 ] && ok "SKILL.md is $n characters (budget 12,000)" || bad "SKILL.md is $n characters, over the 12,000 budget"
 echo "passed $pass, failed $failn"

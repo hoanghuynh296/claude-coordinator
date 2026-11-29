@@ -69,15 +69,18 @@ working day, before every handover, and whenever the ledger feels wrong.
       hoanghuynh296/claude-coordinator --json tagName`; Antigravity: `ag-install.sh --check`
       says `STALE`) → tell the kit's coordinator (Semi Group: "Coordinator: Semi Group Tech").
     - **Ledger repo:** the ledger-lint pre-commit hook (step 1).
-    - **Each unit repo:** `.claude/lean-tools.lock.json` is committed (missing → the lean-tools
-      step: `install-guards.sh --tools "<the unit's Tools groups>" <unit>`, with
-      `--adopt-existing` when `settings.json` already holds catalog entries, through a PR), and
-      `git config coordinator.reportTo` is set in its clone (missing →
+    - **Each unit repo:** `.claude/lean-tools.lock.json` is committed on the integration branch
+      (`git -C <unit> fetch -q origin && git -C <unit> cat-file -e
+      origin/<integration>:.claude/lean-tools.lock.json`) and the unit's row in `PROFILE.md`
+      names its Tools groups. Either missing → a finding: report `<unit>: no lean tools
+      (hoanghuynh296/claude-coordinator#56)` and open the PR of README "Changes", "Upgrade to
+      0.14.0" step 6 (defaults per unit kind: `references/profile.md`, "Tools"), with
+      `--adopt-existing` when `settings.json` already holds catalog entries. And `git config coordinator.reportTo` is set in its clone (missing →
       `install-guards.sh --agent <project> <unit>`).
     - **Missing upgrade steps:** `COORDINATION.md` line `Kit: <x.y.z>` names the newest release
       whose steps this project has done (missing line → assume the oldest kit you can prove,
       else 0.10.0). List every **Upgrade** item of README "Changes" for each later release
-      that is not done, do them (owner-only ones go to the owner queue), then set `Kit:` to the
+      that is not done (below 0.14.0: the ordered list "Upgrade to 0.14.0" holds them all), do them (owner-only ones go to the owner queue), then set `Kit:` to the
       release they reach. Report: running kit, `Kit:`, the steps done and the steps left.
 15. **Stalled workers** (both runtimes; the stall notice hook also runs it on owner turns, at
     most every 15 minutes): `bash "<plugin>/scripts/stall-check.sh" <each unit repo> --ledger

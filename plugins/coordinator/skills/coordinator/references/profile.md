@@ -24,7 +24,7 @@ issues and independent review.
 
 For each unit: name, repo and path, what it owns, the model per runtime
 (`Claude: <model>, <effort>; Antigravity: <model>`, or `Antigravity: not used`; the runtimes
-offer different models, so one model column cannot be right for both), session mode, its
+offer different models, so one model column cannot be right for both), tools, session mode, its
 verification gate, who may release it, and its release rule (groups + safety ceiling).
 
 **Session mode**
@@ -57,13 +57,25 @@ coordinator watches before merging; they may be the same checks.
 **Tools.** The optional tool groups each unit's agents keep (`scripts/agent-tools.json`:
 `browser`, `ios-simulator`, `semi-design`, `chrome`, `computer-use`, `cloudflare`, `office`,
 `docs`, `artifacts`, `desktop-extras`, `connectors`); everything else is off, which cuts the start cost
-of every agent call (every enabled tool's schema is loaded into each call). Default `none`; a UI unit keeps
-`browser semi-design` (`ios-simulator` for an iOS app), a unit that deploys to Cloudflare keeps
-`cloudflare`. `install-guards.sh --tools "<groups>" <unit-dir>` merges the rules into the repo's
+of every agent call (every enabled tool's schema is loaded into each call). Owner-approved
+defaults, written in the unit row's "Tools" cell (an older profile's `Tools:` line under the
+table stays valid until its next edit):
+
+| Unit kind | Groups it keeps |
+|---|---|
+| API, docs, CLI | `none` |
+| web UI | `browser semi-design` |
+| iOS app | `ios-simulator` |
+| deploys to Cloudflare (any kind) | its kind's groups plus `cloudflare` (an API: `cloudflare` alone, not `none cloudflare`) |
+
+Anything else is an owner decision (a `DECISIONS.md` row). One repo has one
+`.claude/settings.json`: when several units are lanes of it, pass the union of their groups. The
+keys are Claude Code's; that they change nothing for an Antigravity worker is `UNVERIFIED`, so no
+saving is claimed there. `install-guards.sh --tools "<groups>" <unit-dir>` merges the rules into the repo's
 `.claude/settings.json` (other keys kept, idempotent; what it adds is recorded in
 `.claude/lean-tools.lock.json` and only that is ever removed); commit both files through a PR
-so every new worktree gets them. Bash (`gh`, `git`), the file tools, the session and PR tools and the
-coordinator plugin are never turned off. The owner confirms each unit's list.
+so every new worktree gets them (a session that already runs keeps its tools until it rotates). Bash (`gh`, `git`), the file tools, the session and PR tools and the
+coordinator plugin are never turned off.
 
 **Release authority.** `owner` or `coordinator`, per unit. Typical: the owner releases what
 users see; the coordinator releases libraries, data and internal tools.
