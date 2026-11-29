@@ -261,53 +261,321 @@ lane jobs; run it locally with the template path when a change touches `bootstra
 
 ## Changes
 
-- **Unreleased**: the Stop guards no longer trap a turn (#84, v0.14.0). `next-guard.sh` and
-  `rotation-guard.sh` deleted their own block count when they let a stop through at the cap; when
-  the other guard blocked that same stop, the count began again, so out of phase (a merge after the
-  first rotation block, or hard crossed after the first Next block) they alternated without end. The
-  count now lasts the whole turn and only the first stop of a turn clears it (`stop_continues`
-  and `turn_blocks` in `lib.sh`); an old count no longer carries over into a later turn either. Limits
-  are unchanged: 3 blocks per guard and turn, a PR merged during the turn starting the Next count again.
-  Antigravity: its hook docs say Stop input has `continuationActive` (true after a Stop hook kept
-  the turn going); when the field is missing, `executionNum` above 0 counts as that. No live
-  Antigravity run; both fields are `UNVERIFIED` there, and input with neither field is not capped.
-  Consequence: Antigravity may omit `continuationActive` when it is false; if `executionNum` also
-  does not reset per turn, the rotation guard (and the Next guard, until a merge or a cleared pending
-  Next) stays off for the rest of the session after its first cap.
-  `rotation-guard-test.sh` runs both guards out of phase, with and without a stale let-through
-  file, directly and through `ag-chain.sh`.
-  **Upgrade:** none beyond the kit install. A running Claude Code session keeps its loaded
-  hooks: rotate the coordinator onto the new kit (step 1 of the list below).
-- **Unreleased**: `ag-install.sh` can be run again after a failed first run (#85, v0.14.0). It
-  cloned with `--no-checkout` straight into `--dir`, so a run that died before the checkout
-  (unknown `--tag`, manifest mismatch, interrupt) made every later run say "has local changes".
-  It now clones and checks out in a temp folder next to `--dir`, moved into place last and removed
-  on failure (a `kill -9` can leave `<dir>.new.*`, safe to delete); a clone the old script left
-  without an index and without files is completed. A clone with local changes is still refused.
-  Also: a relative `--dir` is made absolute and success is reported only when the link resolves;
-  refused are a clone whose `origin` is not `--repo` and a `--dir` that is part of or inside
-  another git repo. `ag-install-test.sh` covers it.
-  **Upgrade:** none per project; on the Mac mini, run the new `ag-install.sh` at the release (also after
-  a failed run; nothing to delete first).
-- **Unreleased**: lean agent tools reach existing unit repos (#56, release group "Upgrades and
-  parity", v0.14.0). No existing repo had `.claude/lean-tools.lock.json`, and agent first calls
-  still cost 73-85k tokens (a lean set saves about 25k per call). `references/profile.md` and the
-  PROFILE template name the owner-approved default groups per unit kind (`none` for API, docs and
-  CLI; `browser semi-design` for web UI; `ios-simulator` for iOS; plus `cloudflare` for units that
-  deploy there), and the unit table has a `Tools` column (the old `Tools:` line stays valid).
-  `audit.md` step 14 checks that the lock is committed on the integration branch and the row names
-  its groups, and flags the unit with #56 otherwise. The keys are Claude Code's; no effect
-  is claimed on Antigravity (`UNVERIFIED`).
-  `agent-tools-test.sh` runs every default; `structure-test.sh` covers the texts and that the list
-  below keeps every step, in order.
-  **Upgrade to 0.14.0 (each project, from 0.10.0 or later):** the ordered list of every Upgrade
-  item from 0.11.0 to 0.14.0; run it instead of collecting them. A step marked 0.11.0 applies
-  also to a project on 0.11.0 or 0.12.0 that never did it; skip what is already true. `<scripts>`
-  is the new kit's `plugins/coordinator/scripts`.
+- **0.14.0** (2026-11-29): coordinator cost, and upgrades and parity, in one release (the release
+  groups "Coordinator cost" and "Upgrades and parity"; there is no 0.13.0). To upgrade a project,
+  run the ordered list at the end of this entry.
+  - The Stop guards no longer trap a turn (#84, v0.14.0). `next-guard.sh` and
+    `rotation-guard.sh` deleted their own block count when they let a stop through at the cap; when
+    the other guard blocked that same stop, the count began again, so out of phase (a merge after the
+    first rotation block, or hard crossed after the first Next block) they alternated without end. The
+    count now lasts the whole turn and only the first stop of a turn clears it (`stop_continues`
+    and `turn_blocks` in `lib.sh`); an old count no longer carries over into a later turn either. Limits
+    are unchanged: 3 blocks per guard and turn, a PR merged during the turn starting the Next count again.
+    Antigravity: its hook docs say Stop input has `continuationActive` (true after a Stop hook kept
+    the turn going); when the field is missing, `executionNum` above 0 counts as that. No live
+    Antigravity run; both fields are `UNVERIFIED` there, and input with neither field is not capped.
+    Consequence: Antigravity may omit `continuationActive` when it is false; if `executionNum` also
+    does not reset per turn, the rotation guard (and the Next guard, until a merge or a cleared pending
+    Next) stays off for the rest of the session after its first cap.
+    `rotation-guard-test.sh` runs both guards out of phase, with and without a stale let-through
+    file, directly and through `ag-chain.sh`.
+    **Upgrade:** none beyond the kit install. A running Claude Code session keeps its loaded
+    hooks: rotate the coordinator onto the new kit (step 1 of the list below).
+  - `ag-install.sh` can be run again after a failed first run (#85, v0.14.0). It
+    cloned with `--no-checkout` straight into `--dir`, so a run that died before the checkout
+    (unknown `--tag`, manifest mismatch, interrupt) made every later run say "has local changes".
+    It now clones and checks out in a temp folder next to `--dir`, moved into place last and removed
+    on failure (a `kill -9` can leave `<dir>.new.*`, safe to delete); a clone the old script left
+    without an index and without files is completed. A clone with local changes is still refused.
+    Also: a relative `--dir` is made absolute and success is reported only when the link resolves;
+    refused are a clone whose `origin` is not `--repo` and a `--dir` that is part of or inside
+    another git repo. `ag-install-test.sh` covers it.
+    **Upgrade:** none per project; on the Mac mini, run the new `ag-install.sh` at the release (also after
+    a failed run; nothing to delete first).
+  - Lean agent tools reach existing unit repos (#56, release group "Upgrades and
+    parity", v0.14.0). No existing repo had `.claude/lean-tools.lock.json`, and agent first calls
+    still cost 73-85k tokens (a lean set saves about 25k per call). `references/profile.md` and the
+    PROFILE template name the owner-approved default groups per unit kind (`none` for API, docs and
+    CLI; `browser semi-design` for web UI; `ios-simulator` for iOS; plus `cloudflare` for units that
+    deploy there), and the unit table has a `Tools` column (the old `Tools:` line stays valid).
+    `audit.md` step 14 checks that the lock is committed on the integration branch and the row names
+    its groups, and flags the unit with #56 otherwise. The keys are Claude Code's; no effect
+    is claimed on Antigravity (`UNVERIFIED`).
+    `agent-tools-test.sh` runs every default; `structure-test.sh` covers the texts and that the list
+    below keeps every step, in order.
+    **Upgrade (each project):** the ordered list "Upgrade to 0.14.0" at the end of this release.
+  - Worker stall check on both runtimes (#59, release group "Upgrades and parity",
+    v0.14.0). An Antigravity worker stalled about 50 minutes with uncommitted work and no report
+    before anyone noticed; #10's report guard covers Claude Code agents only. New
+    `scripts/stall-check.sh` flags, from local git and the reports `report-sent.sh` records (it
+    now also records the agent's worktree), a worktree of an "In progress" ledger issue with
+    uncommitted or unpushed work and neither work nor a report for 30 minutes: `ASK` (one message
+    to the worker), then `OWNER` (one Owner queue line) when the ask goes unanswered for 30
+    minutes. New hook `hooks/stall-notice.sh` (UserPromptSubmit; Antigravity PreInvocation via
+    `ag-chain.sh`) runs it in a registered coordinator at most every 15 minutes, no network, and
+    passes on only those lines. `audit.md` step 15 runs it too. `stall-check-test.sh` and
+    `parity-test.sh` cover it.
+    Reports sent before the upgrade (no recorded worktree) count for the worktree whose HEAD or
+    pushed head they name; state is written only after the output, so a run the hook's deadline
+    kills asks nobody and records nothing.
+    **Upgrade (each project):** none beyond the kit install; a coordinator registered without
+    unit dirs (`register.sh <session> <ledger>` only) gets no stall notice: register again with
+    the unit dirs, or run `audit.md` step 15.
+  - Kit upgrade path (#54, release group "Upgrades and parity", v0.14.0). 13 of
+    17 coordinators ran 0.10.0 in the week 0.11.0 and 0.12.0 shipped, and no upgrade step reached
+    an existing project (lean tools reached none). The SessionStart hook now ends each of its
+    messages with one kit line: `Coordinator kit <v>.`, or, when a newer one is installed for
+    this runtime (Claude Code: `installed_plugins.json`; Antigravity: the plugin link's
+    manifest), `Coordinator kit <v> runs here; <new> is installed: rotate this session at the
+    next safe point (...)`. The running version is recorded per session: Claude Code takes it
+    from `CLAUDE_PLUGIN_ROOT` at every start (a fresh session on the new cache is never told to
+    rotate); Antigravity keeps the one of the conversation's first start, since `ag-install.sh`
+    rewrites the manifest in place. New hook `hooks/kit-notice.sh` (UserPromptSubmit;
+    Antigravity PreInvocation via `ag-chain.sh`) gives the same line once per newer version on
+    a later owner turn, only in sessions SessionStart recorded. So a session learns it is
+    behind at its next start, resume, compaction or owner turn. No network call, silent folders
+    stay silent, fails open (`kit_line`, `kit_notice` and helpers in `hooks/lib.sh`). New `audit.md` step 14 checks per project the running kit, the
+    ledger pre-commit hook, `.claude/lean-tools.lock.json` and the report-guard config per unit
+    repo, and lists the Upgrade items not yet done since the ledger's new `Kit:` line
+    (`init-ledger.sh` fills it). `milestone-close.md` step 8 and README "Releasing the kit" step
+    4: the kit release installs it on both runtimes and sends every project coordinator one
+    message with the Upgrade list. Every entry since 0.11.0 now ends with an **Upgrade** list.
+    Ride-along: `parity-test.sh` gets the cases for `report-guard.sh` and `report-sent.sh` (#79
+    and #80 merged apart, so `main` was red). `hooks-test.sh`, `parity-test.sh` and
+    `ledger-lint-test.sh` cover it.
+    **Upgrade (each project):** run `audit.md` step 14 once, then add
+    `Kit: 0.14.0 (...)` under `Updated:` in `COORDINATION.md`; rotate every session whose kit line
+    says a newer kit is installed.
+  - Lean-tools lock safety (#38, prerequisite of #56, v0.14.0). `lean-tools.py`
+    writes `.claude/lean-tools.lock.json` before `settings.json` and puts the old lock back when
+    `settings.json` cannot be written, so kit-added entries never look like the user's; a failed
+    write exits 1 with `lean-tools: cannot write ...` and both files as they were. A missing lock
+    while `settings.json` already holds exact catalog entries prints one warning naming them (first
+    six) and the fix: new `--adopt-existing` (`install-guards.sh --tools "<groups>"
+    --adopt-existing`) records every exact catalog match as the kit's. Output contract unchanged
+    (stdout `written` / `unchanged`). `adopt.md` step 4 says to commit the lock with the settings.
+    `agent-tools-test.sh` covers the warning, adoption, an unwritable lock and unwritable settings.
+    **Upgrade (each unit repo with a lean tool set):** `install-guards.sh --tools "<the unit's
+    Tools groups>" --adopt-existing <unit>` when `.claude/settings.json` holds catalog entries
+    but no `.claude/lean-tools.lock.json` (the warning names them), then commit both files
+    through a PR; a unit without a lean tool set runs step 6 of "Upgrade to 0.14.0".
+  - Ledger lint budgets (#57, release group "Upgrades and parity", v0.14.0).
+    `ledger-lint.sh` warns when a `coordination/handover/*.md` note is over 150 lines or 10k
+    characters ("knowledge goes to the unit's docs"; `HANDOVER_MAX_LINES`,
+    `HANDOVER_MAX_CHARS`). The finished-work warning now lists the lines oldest first with each
+    one's age in days (the line's last commit by `git blame`, an uncommitted line is new; outside
+    git the `Updated:` date). Making old finished work an error is opt-in: `FINISHED_DAYS=<n>` in
+    `<ledger>/.ledger-lint` (default 0, off) fails a list item older than n days, dated by its
+    newest line, and the error names the `FINISHED_DAYS=0` escape. Prose, table rows, the Owner
+    queue and items still live ("not done", or waits / open / needs / until / check /
+    `UNVERIFIED` / a `#ref` after the finished word) never error. Upgrading changes no ledger's
+    exit code. `state-files.md` documents the rule; `ledger-lint-test.sh` covers both rules.
+    **Upgrade (each ledger):** `install-guards.sh <ledger-dir>` (the pre-commit hook runs a copy of the lint; the copy is refreshed only by a re-run).
+  - Agent-side report guard (#10, prerequisite of #59, v0.14.0 "Upgrades and
+    parity"). Agents ended turns with a PR pushed and no report, so the coordinator never learned
+    it was ready and both sides idled. New Stop hook `hooks/report-guard.sh` (Claude Code Stop;
+    Antigravity Stop through `ag-chain.sh`): in an agent session of a unit turned on with
+    `install-guards.sh --agent <project>`, when the branch has an open PR whose head no report
+    of this session covers, the stop is blocked with "send PR ready (head, CI state) to
+    Coordinator: <project>, and post it as a PR comment". New PostToolUse hook
+    `hooks/report-sent.sh` records `PR ready:` / `blocked:` / `Draft ready:` / handover reports;
+    `ag-chain.sh` gains a `post` mode so Antigravity's `send_message` runs it next to the
+    Next-sent hook. An agent is known by the brief's line "Your coordinator is the session
+    **Coordinator: <project>**" in a user message (attachments such as AGENTS.md and tool results
+    do not count) or a sent report; `blocked:` / `Draft ready:` / `handover` reports cover the
+    head that was pushed when they were sent; no gh call once the pushed HEAD was reported.
+    Silent in coordinator and non-agent sessions, on integration and release branches, without
+    a PR, and on any error; at most 3 blocks per turn. The unit brief asks for the PR comment; `adopt.md` step 4
+    passes `--agent`. `report-guard-test.sh` covers it.
+    **Upgrade (each unit clone, on every machine):** `install-guards.sh --agent <project> <unit>`; briefs keep the line "Your coordinator is the session **Coordinator: <project>**".
+  - Profile names the model per runtime and who approves merges (#58, release
+    group "Upgrades and parity", v0.14.0). One coordinator asked the owner 54 times in a week
+    for leave to merge, though no profile said so; a unit table with one model column could not
+    hold both runtimes' models. The PROFILE template's unit table has `Model per runtime`
+    (`Claude: <model>, <effort>; Antigravity: <model>`, also for the coordinator role), and Flow
+    has `Owner approves merges into: none` (kit default: the coordinator merges on green CI and
+    a passed review; the owner approves releases only). `references/profile.md` explains both;
+    SKILL "Where the human is needed" item 6 and `review-merge.md` step 6 ask the owner only
+    about the branches that line names; `merge-pr.sh` reads the line like `Merge method:` and
+    refuses a named base without `--owner-approved`; `audit.md` step 10 flags owner merge asks
+    the profile does not back and profiles missing either line. `merge-pr-test.sh` and
+    `structure-test.sh` cover it. Same on Claude Code and Antigravity (text and a bash script).
+    **Upgrade (each project):** add `- Owner approves merges into: none.` under `PROFILE.md`
+    "Flow" (or the branches the owner names, with a `DECISIONS.md` row), and write every unit's
+    and the coordinator's model as `Claude: <model>, <effort>; Antigravity: <model>`.
+  - Antigravity runs the released kit (#55, release group "Upgrades and parity",
+    v0.14.0). The Mac mini's Antigravity plugin was a link to a working copy on
+    `feat/antigravity-dual-runtime` (equal to an old `main`, eight commits behind, manifests
+    0.10.0 and 0.11.1), and SKILL claimed identical hook guards on both runtimes. New
+    `scripts/ag-install.sh`: a clone checked out at the newest release tag, the plugin link
+    repointed; `--check` reports `ok` / `STALE`. README "Antigravity" and "Releasing the kit"
+    (the release runs it on the Mac mini). SKILL "Two runtimes" lists what Antigravity does not
+    enforce: the merge reminder and the Next-sent note are silent (the merge is still recorded and
+    the Stop guard still blocks), no builder exemption in the edit guard, no merge let-through in
+    the rotation guard, and whether PreInvocation hooks run there is `UNVERIFIED` (none of 227
+    local Antigravity transcripts, 8 of them registered coordinators, shows any hook output), so
+    the coordinator starts the CI watch and measures its context unprompted. New
+    `tests/parity-test.sh` (every hook with an Antigravity payload; a hook without a case fails)
+    and `tests/ag-install-test.sh`; `structure-test.sh` checks the SKILL and README text (it
+    already fails when the two manifest versions differ, since 0.12.0).
+    **Upgrade:** none per project; the Mac mini runs `ag-install.sh` at each release (README "Releasing the kit").
+  - Staffing caps (#53, release group "Coordinator cost", patch, v0.14.0). In a
+    week the app refused 21 starts over its caps and 16 cards for another repo's agent. New
+    `references/sessions.md` "Staffing caps" (one home): on Claude Code at most 5 agents working
+    at once and 10 starts per owner message; the rest go to the ledger's "Pending starts" and
+    start first on the next owner turn; an agent for another repo starts only in an
+    owner-started turn (`user_asked` with its folder), never as a card; Antigravity has no cap.
+    SKILL "Where the human is needed" item 5 and `milestone-start.md` step 4 link to it; the
+    COORDINATION template dates each pending start; `audit.md` reports pending starts older than
+    one owner turn. `structure-test.sh` checks the home, the links and the one-home phrases.
+    **Upgrade (each ledger):** add the "Pending starts" section of the `COORDINATION.md` template if it is missing.
+  - Builder lockout fix (#69, release group "Coordinator cost", patch batch).
+    `coordinator-guard.sh`: when a `coordinator:oneoff-builder` is refused in a worktree another
+    builder claimed, the agent claim that call created is removed, so the builder can still write
+    in its own new `builder-<name>` worktree (before, it was locked out for the session). The
+    coordinator itself and Antigravity stay guarded as before. Ride-alongs from the #60 Reviewer:
+    `merge-pr.sh` reads a bold `**Merge method:** squash` label (the strip now skips whitespace);
+    `structure-test.sh`'s 50%-of-soft check fails on a missing file; `procedures/handover.md`
+    links the archive procedure in `references/sessions.md` instead of restating it.
+    **Upgrade:** none.
+  - `archive_session` goes alone in its own message (#52, patch, rides with
+    v0.14.0). 108 of 248 archive calls were refused in a week, 67 because the app's hook rewrites
+    the archive input, which voids auto mode's verdict on every call sent in the same response.
+    The archive procedure (`references/sessions.md`) now says: call it alone, never in parallel
+    with other calls, then the existing fallback; SKILL's sessions summary, `review-merge.md`
+    step 6 and pitfall 38 say it once, and both merge reminders of `merge-reminder.sh` name it.
+    Antigravity (`swarm kill`) is unchanged. `structure-test.sh` (one home, the four files) and
+    `hooks-test.sh` cover it.
+    **Upgrade:** none.
+  - Kit text cites no project decision ids (#51, release group "Coordinator
+    cost", v0.14.0). Ids such as C-015 named Semi Group decisions but mean other rules in other
+    ledgers. SKILL references (`sessions.md`, `profile.md`, `state-files.md`, `pitfalls.md`,
+    `review-merge.md`, `packs/ui-product.md`) and `check-context.sh` now give the rule's reason
+    in a few words instead; `state-files.md` no longer cites a wrong id for one ledger commit per
+    turn. `structure-test.sh` fails on `C-[0-9]{3}` in skills (outside `templates/`), agents,
+    commands, hooks and `check-context.sh`. Changelog entries below keep their history.
+    **Upgrade:** none.
+  - Delegation split (#63, release group "Coordinator cost", v0.14.0). The kit
+    now says when the coordinator gives a task to a background `oneoff-builder` subagent and when
+    to an agent session, instead of using the subagent only as the no-sessions fallback. Home:
+    `references/sessions.md` "Subagent or session (delegation split)". Subagent: self-contained
+    one-round work (docs, fixtures, investigations, audits, version bumps, codemods, small fixes)
+    outside every Reviewer-mandatory risk area, expected under about 150k context, and every
+    brief while sessions cannot be started. Session: product feature issues, risk areas,
+    `Draft: required` UI, work likely to need review rounds, work longer than the coordinator's
+    session. The profile may override it per unit (`Delegation:` line in Budgets or the unit
+    table). A builder that finds the work too large stops, pushes and reports
+    `blocked: needs a session`; the coordinator starts a session on that PR. Fix rounds on a
+    subagent PR resume the same subagent by its agent id, else a fresh builder gets the PR and
+    the findings only. Both runtimes are mapped (Agent tool / `invoke_subagent`; start session /
+    `swarm`). `profile.md`, the PROFILE template, `milestone-start.md`, `review-merge.md`,
+    `oneoff-builder` and the SKILL runtime map link to it (SKILL.md 11,953 characters).
+    `structure-test.sh` checks the home, the links, the override and the one-home phrases.
+    **Upgrade:** none (a `Delegation:` line in the profile is optional).
+  - One home per rule (#60, release group "Coordinator cost"). SKILL.md, loaded on
+    every coordinator call, goes from 21.6k to 11.8k characters (budget 12,000); no rule's meaning
+    changes. New `references/sessions.md` is the one home for placing, naming, messaging,
+    archiving (the archive procedure) and rotating sessions; SKILL keeps the runtime map, the
+    routing table, "Where the human is needed", the loop and one summary line per moved rule. The
+    same-session rule and the merge notice live in `review-merge.md` step 9 (coordinator) and
+    `unit-brief.md` rule 11 (agent); "PR ready on push" in `unit-brief.md` rule 4 and
+    `review-merge.md` step 2. `workflow.md`, `profile.md`, `roles.md`, `pitfalls.md` and the
+    PROFILE template link to those homes. `structure-test.sh` fails when a rule's key phrase
+    appears more than once outside its homes, and when SKILL.md is over budget. Ride-along (#49):
+    `merge-pr.sh` reads a backticked, quoted or bold `Merge method:` value (`` `squash` ``) as
+    that method, no longer as merge; `merge-pr-test.sh` covers it.
+    **Upgrade:** none.
+  - Builder subagents write without `--no-guard` on Claude Code (#64, release
+    group "Coordinator cost", v0.14.0). The edit guard lets a call through when its PreToolUse
+    input carries `agent_id` (Claude Code sets it only inside a subagent) with `agent_type`
+    `coordinator:oneoff-builder` (or `oneoff-builder`), and the path lies inside a linked git
+    worktree `<unit>/.claude/worktrees/builder-<name>/` of a registered unit: the name must match
+    the entry on disk (case included), and the real paths of the worktree and the file must stay
+    inside the real unit (no symlinked `.claude`, `worktrees`, worktree or file). The first builder
+    that writes there claims it, keyed on the worktree's device and inode: one worktree per
+    builder, one builder per worktree. The claims live under `$COORDINATOR_HOME/state/*/builders/`,
+    which edit tools may not write. Everything else is judged as before, so the coordinator's own
+    edits stay refused, also inside a builder worktree, and a builder writing elsewhere in the
+    unit is refused. Antigravity's hook input names no subagent (checked against the hook contract
+    shipped in its language server), so there builders keep the `--no-guard` fallback. Known
+    limits: Bash redirections and `tee` stay unguarded (the hook matches edit tools only); the
+    `agent_type` value of the plugin agent is assumed from the Agent tool's listing, and a wrong
+    guess refuses the builder (fail-safe, then `--no-guard`). `oneoff-builder` creates its
+    worktree at that path; SKILL, `coordinator-register.md`, `milestone-start.md`, the profile
+    reference and pitfall 28 drop the `--no-guard` step for Claude Code. `hooks-test.sh` covers
+    both runtimes' payloads.
+    **Upgrade (Claude Code coordinators):** a coordinator registered with `--no-guard` only so that builders could write: register again without `--no-guard`.
+  - The manual "measure every context on every owner message" rule is gone (#48,
+    release group "Coordinator cost"); it was followed in about 60 of 650 owner turns. The rule
+    moved to a machine check: the rotation guard (#47) measures the coordinator's own context on
+    every owner turn, and `review-merge.md` step 9 measures an agent's context before its Next.
+    SKILL "First thing" step 3 is now one line pointing to both; `workflow.md` section 7 says the
+    same, and the SessionStart hook no longer prints "Measure contexts on each owner message."
+    `structure-test.sh` fails if any procedure, hook or script asks for a measurement on every
+    owner message.
+    **Upgrade:** none.
+  - Rotation guard (#47, release group "Coordinator cost"). Coordinators spent 72%
+    of their tokens after passing soft because rotation was only a sentence. New
+    `hooks/rotation-guard.sh` (UserPromptSubmit and Stop; Antigravity PreInvocation and Stop
+    through the new `hooks/ag-chain.sh`) measures the registered coordinator's context from its
+    transcript, with the thresholds of `check-context.sh --role coordinator --profile <ledger>`
+    (new `--porcelain` output). Past soft: one line per owner turn, `Coordinator at <k>k / soft
+    <s>k: rotate now (procedure handover.md, then a replacement)`. Past hard: the end of an
+    owner-started turn is blocked until `coordination/handover/coordinator.md` is committed in this
+    session; a merge in flight is let through once; on Remote Control the coordinator also puts the
+    rotation first in the Owner queue (the handover still lifts the block). No rotation while a background subagent runs: the
+    soft line says to wait, the hard block names it once and then lets the turn end to wait (or it
+    goes into the handover as "running: <agent>, <task>"). Fails open on any error. SKILL
+    "Sessions", `token-economy.md` rule 10 and `handover.md` define a coordinator's soft (rotate at
+    the next owner desktop turn) and hard (rotate in this turn). `rotation-guard-test.sh` covers it.
+    **Upgrade:** none (thresholds come from PROFILE Budgets when it has them).
+  - `check-context.sh` is role- and profile-aware (#25, release group "Coordinator
+    cost"). A session titled `Coordinator: …` gets the coordinator thresholds (300k / 450k) without
+    `--coordinator`; `--role coordinator|agent` sets the role for every session listed
+    (`--coordinator` stays as its short form). `--profile <PROFILE.md | ledger>` reads soft and hard
+    per role from the profile's Budgets section, in the wordings the Semi Group ledgers use; a value
+    it does not give keeps the kit default. Each line now names the threshold it used:
+    `<session>  334k / soft 300k: SOFT  <title>` (was `334k  SOFT`); HARD lines name the hard
+    threshold. `SOFT_AT` / `HARD_AT` apply to agents only, as before. Same output on Claude Code and
+    Antigravity transcripts. `check-context-test.sh` covers both roles, the title rule and PROFILE
+    overrides.
+    **Upgrade:** none.
+  - `scripts/merge-pr.sh <owner/repo> <N> <head sha>` (#49, group "Coordinator cost"): the
+    mechanical part of review-merge steps 1, 6 and 7 in one call with at most 6 lines of output.
+    Refuses on a closed PR, a moved head, red, pending or missing CI; merges with the profile method,
+    `--delete-branch` and `--match-head-commit`; closes linked issues off the default branch; records
+    the pending Next itself (the merge-reminder hook does not see a `gh pr merge` inside a script), so
+    the Stop guard still holds on Claude Code and Antigravity; `release/*`, `backmerge/*` and
+    `coordinator/*` heads stay exempt (`next_exempt` in `hooks/lib.sh`). For a per-issue author it
+    prints the session to archive and removes its worktree. `review-merge.md` uses it; the manual
+    commands stay as the fallback. New `tests/merge-pr-test.sh`.
+    **Upgrade:** none.
+  - `scripts/ledger-commit.sh <ledger> "<message>"` (#50, group "Coordinator cost"):
+    lint, commit (ledger paths only, plus optional extra paths), rebase and push the ledger in one
+    call with one line of output, replacing the
+    separate lint / add / commit / pull / push calls. SKILL.md, `state-files.md`, `workflow.md`,
+    `pitfalls.md` and every procedure that commits the ledger call it; `audit.md` installs the
+    ledger-lint pre-commit hook where it is missing. New `tests/ledger-commit-test.sh`; the structure
+    test checks the docs name it.
+    **Upgrade (each ledger):** `install-guards.sh <ledger-dir>` where the pre-commit hook is missing.
+  - `bootstrap.sh` no longer requires a `changes` check (#45). The template's fast CI
+    (agent-project-template#4, C-045) has no `changes` job; each lane job decides in its first step
+    and always reports. Branch protection now requires the jobs of the new repo's
+    `.github/workflows/ci.yml` (so a removed lane is never required; rerun after removing one) plus any
+    `--check` names; matrix jobs or jobs with an expression name are skipped with a warning (add them
+    with `--check`). A private repo on GitHub Free still gets the 403 warning and continues.
+    `bootstrap-test.sh` checks the default list, a protected rerun after removing a lane, and runs in
+    CI against a minimal template when the private template is not checked out.
+    **Upgrade:** none (rerun `bootstrap.sh` on a repo after removing a lane, to refresh its required checks).
+  - **Upgrade to 0.14.0 (each project, from 0.10.0 or later):** the ordered list of every Upgrade
+    item from 0.11.0 to 0.14.0; run it instead of collecting them. A step marked 0.11.0 applies
+    also to a project on 0.11.0 or 0.12.0 that never did it; skip what is already true. `<scripts>`
+    is the new kit's `plugins/coordinator/scripts`.
   1. **Kit and coordinator.** The machine runs the new kit (Claude Code: plugin update;
-     Antigravity: `ag-install.sh --check` says `ok`). Rotate the coordinator onto it (an old
-     session runs the old scripts) and register the new one with its ledger and all unit dirs
-     (#59), without `--no-guard` if that was only for Claude Code builders (#64).
+     Antigravity, on the Mac mini: run the new `ag-install.sh`, also after a failed run, nothing
+     to delete first (#85); `ag-install.sh --check` says `ok`). Rotate the coordinator onto it (an
+     old session runs the old scripts and keeps its loaded Stop guards, #84) and register the new
+     one with its ledger and all unit dirs (#59), without `--no-guard` if that was only for Claude Code builders (#64).
   2. **`PROFILE.md`.** Unit table: rename "Integration limit" to "Release", `by feature group;
      ceiling <N weeks or M PRs>` (0.11.0); models as `Claude: <model>, <effort>; Antigravity:
      <model>`, the coordinator's too (#58); a `Tools` column with each unit's groups (#56, defaults
@@ -335,269 +603,6 @@ lane jobs; run it locally with the template path when a change touches `bootstra
   8. **Audit.** Run `audit.md` (step 13 prunes finished worktrees daily, 0.11.0; step 14 the kit
      check, #54; step 15 stalled workers, #59), then set `Kit: 0.14.0 (...)` under `Updated:` in
      `COORDINATION.md`. A step still open keeps the old `Kit:` value; name it in the report.
-- **Unreleased**: worker stall check on both runtimes (#59, release group "Upgrades and parity",
-  v0.14.0). An Antigravity worker stalled about 50 minutes with uncommitted work and no report
-  before anyone noticed; #10's report guard covers Claude Code agents only. New
-  `scripts/stall-check.sh` flags, from local git and the reports `report-sent.sh` records (it
-  now also records the agent's worktree), a worktree of an "In progress" ledger issue with
-  uncommitted or unpushed work and neither work nor a report for 30 minutes: `ASK` (one message
-  to the worker), then `OWNER` (one Owner queue line) when the ask goes unanswered for 30
-  minutes. New hook `hooks/stall-notice.sh` (UserPromptSubmit; Antigravity PreInvocation via
-  `ag-chain.sh`) runs it in a registered coordinator at most every 15 minutes, no network, and
-  passes on only those lines. `audit.md` step 15 runs it too. `stall-check-test.sh` and
-  `parity-test.sh` cover it.
-  Reports sent before the upgrade (no recorded worktree) count for the worktree whose HEAD or
-  pushed head they name; state is written only after the output, so a run the hook's deadline
-  kills asks nobody and records nothing.
-  **Upgrade (each project):** none beyond the kit install; a coordinator registered without
-  unit dirs (`register.sh <session> <ledger>` only) gets no stall notice: register again with
-  the unit dirs, or run `audit.md` step 15.
-- **Unreleased**: kit upgrade path (#54, release group "Upgrades and parity", v0.14.0). 13 of
-  17 coordinators ran 0.10.0 in the week 0.11.0 and 0.12.0 shipped, and no upgrade step reached
-  an existing project (lean tools reached none). The SessionStart hook now ends each of its
-  messages with one kit line: `Coordinator kit <v>.`, or, when a newer one is installed for
-  this runtime (Claude Code: `installed_plugins.json`; Antigravity: the plugin link's
-  manifest), `Coordinator kit <v> runs here; <new> is installed: rotate this session at the
-  next safe point (...)`. The running version is recorded per session: Claude Code takes it
-  from `CLAUDE_PLUGIN_ROOT` at every start (a fresh session on the new cache is never told to
-  rotate); Antigravity keeps the one of the conversation's first start, since `ag-install.sh`
-  rewrites the manifest in place. New hook `hooks/kit-notice.sh` (UserPromptSubmit;
-  Antigravity PreInvocation via `ag-chain.sh`) gives the same line once per newer version on
-  a later owner turn, only in sessions SessionStart recorded. So a session learns it is
-  behind at its next start, resume, compaction or owner turn. No network call, silent folders
-  stay silent, fails open (`kit_line`, `kit_notice` and helpers in `hooks/lib.sh`). New `audit.md` step 14 checks per project the running kit, the
-  ledger pre-commit hook, `.claude/lean-tools.lock.json` and the report-guard config per unit
-  repo, and lists the Upgrade items not yet done since the ledger's new `Kit:` line
-  (`init-ledger.sh` fills it). `milestone-close.md` step 8 and README "Releasing the kit" step
-  4: the kit release installs it on both runtimes and sends every project coordinator one
-  message with the Upgrade list. Every entry since 0.11.0 now ends with an **Upgrade** list.
-  Ride-along: `parity-test.sh` gets the cases for `report-guard.sh` and `report-sent.sh` (#79
-  and #80 merged apart, so `main` was red). `hooks-test.sh`, `parity-test.sh` and
-  `ledger-lint-test.sh` cover it.
-  **Upgrade (each project):** run `audit.md` step 14 once, then add
-  `Kit: 0.14.0 (...)` under `Updated:` in `COORDINATION.md`; rotate every session whose kit line
-  says a newer kit is installed.
-- **Unreleased**: lean-tools lock safety (#38, prerequisite of #56, v0.14.0). `lean-tools.py`
-  writes `.claude/lean-tools.lock.json` before `settings.json` and puts the old lock back when
-  `settings.json` cannot be written, so kit-added entries never look like the user's; a failed
-  write exits 1 with `lean-tools: cannot write ...` and both files as they were. A missing lock
-  while `settings.json` already holds exact catalog entries prints one warning naming them (first
-  six) and the fix: new `--adopt-existing` (`install-guards.sh --tools "<groups>"
-  --adopt-existing`) records every exact catalog match as the kit's. Output contract unchanged
-  (stdout `written` / `unchanged`). `adopt.md` step 4 says to commit the lock with the settings.
-  `agent-tools-test.sh` covers the warning, adoption, an unwritable lock and unwritable settings.
-  **Upgrade (each unit repo with a lean tool set):** `install-guards.sh --tools "<the unit's
-  Tools groups>" --adopt-existing <unit>` when `.claude/settings.json` holds catalog entries
-  but no `.claude/lean-tools.lock.json` (the warning names them), then commit both files
-  through a PR; a unit without a lean tool set runs #56's step 6.
-- **Unreleased**: ledger lint budgets (#57, release group "Upgrades and parity", v0.14.0).
-  `ledger-lint.sh` warns when a `coordination/handover/*.md` note is over 150 lines or 10k
-  characters ("knowledge goes to the unit's docs"; `HANDOVER_MAX_LINES`,
-  `HANDOVER_MAX_CHARS`). The finished-work warning now lists the lines oldest first with each
-  one's age in days (the line's last commit by `git blame`, an uncommitted line is new; outside
-  git the `Updated:` date). Making old finished work an error is opt-in: `FINISHED_DAYS=<n>` in
-  `<ledger>/.ledger-lint` (default 0, off) fails a list item older than n days, dated by its
-  newest line, and the error names the `FINISHED_DAYS=0` escape. Prose, table rows, the Owner
-  queue and items still live ("not done", or waits / open / needs / until / check /
-  `UNVERIFIED` / a `#ref` after the finished word) never error. Upgrading changes no ledger's
-  exit code. `state-files.md` documents the rule; `ledger-lint-test.sh` covers both rules.
-  **Upgrade (each ledger):** `install-guards.sh <ledger-dir>` (the pre-commit hook runs a copy of the lint; the copy is refreshed only by a re-run).
-- **Unreleased**: agent-side report guard (#10, prerequisite of #59, v0.14.0 "Upgrades and
-  parity"). Agents ended turns with a PR pushed and no report, so the coordinator never learned
-  it was ready and both sides idled. New Stop hook `hooks/report-guard.sh` (Claude Code Stop;
-  Antigravity Stop through `ag-chain.sh`): in an agent session of a unit turned on with
-  `install-guards.sh --agent <project>`, when the branch has an open PR whose head no report
-  of this session covers, the stop is blocked with "send PR ready (head, CI state) to
-  Coordinator: <project>, and post it as a PR comment". New PostToolUse hook
-  `hooks/report-sent.sh` records `PR ready:` / `blocked:` / `Draft ready:` / handover reports;
-  `ag-chain.sh` gains a `post` mode so Antigravity's `send_message` runs it next to the
-  Next-sent hook. An agent is known by the brief's line "Your coordinator is the session
-  **Coordinator: <project>**" in a user message (attachments such as AGENTS.md and tool results
-  do not count) or a sent report; `blocked:` / `Draft ready:` / `handover` reports cover the
-  head that was pushed when they were sent; no gh call once the pushed HEAD was reported.
-  Silent in coordinator and non-agent sessions, on integration and release branches, without
-  a PR, and on any error; at most 3 blocks per turn. The unit brief asks for the PR comment; `adopt.md` step 4
-  passes `--agent`. `report-guard-test.sh` covers it.
-  **Upgrade (each unit clone, on every machine):** `install-guards.sh --agent <project> <unit>`; briefs keep the line "Your coordinator is the session **Coordinator: <project>**".
-- **Unreleased**: profile names the model per runtime and who approves merges (#58, release
-  group "Upgrades and parity", v0.14.0). One coordinator asked the owner 54 times in a week
-  for leave to merge, though no profile said so; a unit table with one model column could not
-  hold both runtimes' models. The PROFILE template's unit table has `Model per runtime`
-  (`Claude: <model>, <effort>; Antigravity: <model>`, also for the coordinator role), and Flow
-  has `Owner approves merges into: none` (kit default: the coordinator merges on green CI and
-  a passed review; the owner approves releases only). `references/profile.md` explains both;
-  SKILL "Where the human is needed" item 6 and `review-merge.md` step 6 ask the owner only
-  about the branches that line names; `merge-pr.sh` reads the line like `Merge method:` and
-  refuses a named base without `--owner-approved`; `audit.md` step 10 flags owner merge asks
-  the profile does not back and profiles missing either line. `merge-pr-test.sh` and
-  `structure-test.sh` cover it. Same on Claude Code and Antigravity (text and a bash script).
-  **Upgrade (each project):** add `- Owner approves merges into: none.` under `PROFILE.md`
-  "Flow" (or the branches the owner names, with a `DECISIONS.md` row), and write every unit's
-  and the coordinator's model as `Claude: <model>, <effort>; Antigravity: <model>`.
-- **Unreleased**: Antigravity runs the released kit (#55, release group "Upgrades and parity",
-  v0.14.0). The Mac mini's Antigravity plugin was a link to a working copy on
-  `feat/antigravity-dual-runtime` (equal to an old `main`, eight commits behind, manifests
-  0.10.0 and 0.11.1), and SKILL claimed identical hook guards on both runtimes. New
-  `scripts/ag-install.sh`: a clone checked out at the newest release tag, the plugin link
-  repointed; `--check` reports `ok` / `STALE`. README "Antigravity" and "Releasing the kit"
-  (the release runs it on the Mac mini). SKILL "Two runtimes" lists what Antigravity does not
-  enforce: the merge reminder and the Next-sent note are silent (the merge is still recorded and
-  the Stop guard still blocks), no builder exemption in the edit guard, no merge let-through in
-  the rotation guard, and whether PreInvocation hooks run there is `UNVERIFIED` (none of 227
-  local Antigravity transcripts, 8 of them registered coordinators, shows any hook output), so
-  the coordinator starts the CI watch and measures its context unprompted. New
-  `tests/parity-test.sh` (every hook with an Antigravity payload; a hook without a case fails)
-  and `tests/ag-install-test.sh`; `structure-test.sh` checks the SKILL and README text (it
-  already fails when the two manifest versions differ, since 0.12.0).
-  **Upgrade:** none per project; the Mac mini runs `ag-install.sh` at each release (README "Releasing the kit").
-- **Unreleased**: staffing caps (#53, release group "Coordinator cost", patch, v0.13.0). In a
-  week the app refused 21 starts over its caps and 16 cards for another repo's agent. New
-  `references/sessions.md` "Staffing caps" (one home): on Claude Code at most 5 agents working
-  at once and 10 starts per owner message; the rest go to the ledger's "Pending starts" and
-  start first on the next owner turn; an agent for another repo starts only in an
-  owner-started turn (`user_asked` with its folder), never as a card; Antigravity has no cap.
-  SKILL "Where the human is needed" item 5 and `milestone-start.md` step 4 link to it; the
-  COORDINATION template dates each pending start; `audit.md` reports pending starts older than
-  one owner turn. `structure-test.sh` checks the home, the links and the one-home phrases.
-  **Upgrade (each ledger):** add the "Pending starts" section of the `COORDINATION.md` template if it is missing.
-- **Unreleased**: builder lockout fix (#69, release group "Coordinator cost", patch batch).
-  `coordinator-guard.sh`: when a `coordinator:oneoff-builder` is refused in a worktree another
-  builder claimed, the agent claim that call created is removed, so the builder can still write
-  in its own new `builder-<name>` worktree (before, it was locked out for the session). The
-  coordinator itself and Antigravity stay guarded as before. Ride-alongs from the #60 Reviewer:
-  `merge-pr.sh` reads a bold `**Merge method:** squash` label (the strip now skips whitespace);
-  `structure-test.sh`'s 50%-of-soft check fails on a missing file; `procedures/handover.md`
-  links the archive procedure in `references/sessions.md` instead of restating it.
-  **Upgrade:** none.
-- **Unreleased**: `archive_session` goes alone in its own message (#52, patch, rides with
-  v0.13.0). 108 of 248 archive calls were refused in a week, 67 because the app's hook rewrites
-  the archive input, which voids auto mode's verdict on every call sent in the same response.
-  The archive procedure (`references/sessions.md`) now says: call it alone, never in parallel
-  with other calls, then the existing fallback; SKILL's sessions summary, `review-merge.md`
-  step 6 and pitfall 38 say it once, and both merge reminders of `merge-reminder.sh` name it.
-  Antigravity (`swarm kill`) is unchanged. `structure-test.sh` (one home, the four files) and
-  `hooks-test.sh` cover it.
-  **Upgrade:** none.
-- **Unreleased**: kit text cites no project decision ids (#51, release group "Coordinator
-  cost", v0.13.0). Ids such as C-015 named Semi Group decisions but mean other rules in other
-  ledgers. SKILL references (`sessions.md`, `profile.md`, `state-files.md`, `pitfalls.md`,
-  `review-merge.md`, `packs/ui-product.md`) and `check-context.sh` now give the rule's reason
-  in a few words instead; `state-files.md` no longer cites a wrong id for one ledger commit per
-  turn. `structure-test.sh` fails on `C-[0-9]{3}` in skills (outside `templates/`), agents,
-  commands, hooks and `check-context.sh`. Changelog entries below keep their history.
-  **Upgrade:** none.
-- **Unreleased**: delegation split (#63, release group "Coordinator cost", v0.13.0). The kit
-  now says when the coordinator gives a task to a background `oneoff-builder` subagent and when
-  to an agent session, instead of using the subagent only as the no-sessions fallback. Home:
-  `references/sessions.md` "Subagent or session (delegation split)". Subagent: self-contained
-  one-round work (docs, fixtures, investigations, audits, version bumps, codemods, small fixes)
-  outside every Reviewer-mandatory risk area, expected under about 150k context, and every
-  brief while sessions cannot be started. Session: product feature issues, risk areas,
-  `Draft: required` UI, work likely to need review rounds, work longer than the coordinator's
-  session. The profile may override it per unit (`Delegation:` line in Budgets or the unit
-  table). A builder that finds the work too large stops, pushes and reports
-  `blocked: needs a session`; the coordinator starts a session on that PR. Fix rounds on a
-  subagent PR resume the same subagent by its agent id, else a fresh builder gets the PR and
-  the findings only. Both runtimes are mapped (Agent tool / `invoke_subagent`; start session /
-  `swarm`). `profile.md`, the PROFILE template, `milestone-start.md`, `review-merge.md`,
-  `oneoff-builder` and the SKILL runtime map link to it (SKILL.md 11,953 characters).
-  `structure-test.sh` checks the home, the links, the override and the one-home phrases.
-  **Upgrade:** none (a `Delegation:` line in the profile is optional).
-- **Unreleased**: one home per rule (#60, release group "Coordinator cost"). SKILL.md, loaded on
-  every coordinator call, goes from 21.6k to 11.8k characters (budget 12,000); no rule's meaning
-  changes. New `references/sessions.md` is the one home for placing, naming, messaging,
-  archiving (the archive procedure) and rotating sessions; SKILL keeps the runtime map, the
-  routing table, "Where the human is needed", the loop and one summary line per moved rule. The
-  same-session rule and the merge notice live in `review-merge.md` step 9 (coordinator) and
-  `unit-brief.md` rule 11 (agent); "PR ready on push" in `unit-brief.md` rule 4 and
-  `review-merge.md` step 2. `workflow.md`, `profile.md`, `roles.md`, `pitfalls.md` and the
-  PROFILE template link to those homes. `structure-test.sh` fails when a rule's key phrase
-  appears more than once outside its homes, and when SKILL.md is over budget. Ride-along (#49):
-  `merge-pr.sh` reads a backticked, quoted or bold `Merge method:` value (`` `squash` ``) as
-  that method, no longer as merge; `merge-pr-test.sh` covers it.
-  **Upgrade:** none.
-- **Unreleased**: builder subagents write without `--no-guard` on Claude Code (#64, release
-  group "Coordinator cost", v0.13.0). The edit guard lets a call through when its PreToolUse
-  input carries `agent_id` (Claude Code sets it only inside a subagent) with `agent_type`
-  `coordinator:oneoff-builder` (or `oneoff-builder`), and the path lies inside a linked git
-  worktree `<unit>/.claude/worktrees/builder-<name>/` of a registered unit: the name must match
-  the entry on disk (case included), and the real paths of the worktree and the file must stay
-  inside the real unit (no symlinked `.claude`, `worktrees`, worktree or file). The first builder
-  that writes there claims it, keyed on the worktree's device and inode: one worktree per
-  builder, one builder per worktree. The claims live under `$COORDINATOR_HOME/state/*/builders/`,
-  which edit tools may not write. Everything else is judged as before, so the coordinator's own
-  edits stay refused, also inside a builder worktree, and a builder writing elsewhere in the
-  unit is refused. Antigravity's hook input names no subagent (checked against the hook contract
-  shipped in its language server), so there builders keep the `--no-guard` fallback. Known
-  limits: Bash redirections and `tee` stay unguarded (the hook matches edit tools only); the
-  `agent_type` value of the plugin agent is assumed from the Agent tool's listing, and a wrong
-  guess refuses the builder (fail-safe, then `--no-guard`). `oneoff-builder` creates its
-  worktree at that path; SKILL, `coordinator-register.md`, `milestone-start.md`, the profile
-  reference and pitfall 28 drop the `--no-guard` step for Claude Code. `hooks-test.sh` covers
-  both runtimes' payloads.
-  **Upgrade (Claude Code coordinators):** a coordinator registered with `--no-guard` only so that builders could write: register again without `--no-guard`.
-- **Unreleased**: the manual "measure every context on every owner message" rule is gone (#48,
-  release group "Coordinator cost"); it was followed in about 60 of 650 owner turns. The rule
-  moved to a machine check: the rotation guard (#47) measures the coordinator's own context on
-  every owner turn, and `review-merge.md` step 9 measures an agent's context before its Next.
-  SKILL "First thing" step 3 is now one line pointing to both; `workflow.md` section 7 says the
-  same, and the SessionStart hook no longer prints "Measure contexts on each owner message."
-  `structure-test.sh` fails if any procedure, hook or script asks for a measurement on every
-  owner message.
-  **Upgrade:** none.
-- **Unreleased**: rotation guard (#47, release group "Coordinator cost"). Coordinators spent 72%
-  of their tokens after passing soft because rotation was only a sentence. New
-  `hooks/rotation-guard.sh` (UserPromptSubmit and Stop; Antigravity PreInvocation and Stop
-  through the new `hooks/ag-chain.sh`) measures the registered coordinator's context from its
-  transcript, with the thresholds of `check-context.sh --role coordinator --profile <ledger>`
-  (new `--porcelain` output). Past soft: one line per owner turn, `Coordinator at <k>k / soft
-  <s>k: rotate now (procedure handover.md, then a replacement)`. Past hard: the end of an
-  owner-started turn is blocked until `coordination/handover/coordinator.md` is committed in this
-  session; a merge in flight is let through once; on Remote Control the coordinator also puts the
-  rotation first in the Owner queue (the handover still lifts the block). No rotation while a background subagent runs: the
-  soft line says to wait, the hard block names it once and then lets the turn end to wait (or it
-  goes into the handover as "running: <agent>, <task>"). Fails open on any error. SKILL
-  "Sessions", `token-economy.md` rule 10 and `handover.md` define a coordinator's soft (rotate at
-  the next owner desktop turn) and hard (rotate in this turn). `rotation-guard-test.sh` covers it.
-  **Upgrade:** none (thresholds come from PROFILE Budgets when it has them).
-- **Unreleased**: `check-context.sh` is role- and profile-aware (#25, release group "Coordinator
-  cost"). A session titled `Coordinator: …` gets the coordinator thresholds (300k / 450k) without
-  `--coordinator`; `--role coordinator|agent` sets the role for every session listed
-  (`--coordinator` stays as its short form). `--profile <PROFILE.md | ledger>` reads soft and hard
-  per role from the profile's Budgets section, in the wordings the Semi Group ledgers use; a value
-  it does not give keeps the kit default. Each line now names the threshold it used:
-  `<session>  334k / soft 300k: SOFT  <title>` (was `334k  SOFT`); HARD lines name the hard
-  threshold. `SOFT_AT` / `HARD_AT` apply to agents only, as before. Same output on Claude Code and
-  Antigravity transcripts. `check-context-test.sh` covers both roles, the title rule and PROFILE
-  overrides.
-  **Upgrade:** none.
-- `scripts/merge-pr.sh <owner/repo> <N> <head sha>` (#49, group "Coordinator cost"): the
-  mechanical part of review-merge steps 1, 6 and 7 in one call with at most 6 lines of output.
-  Refuses on a closed PR, a moved head, red, pending or missing CI; merges with the profile method,
-  `--delete-branch` and `--match-head-commit`; closes linked issues off the default branch; records
-  the pending Next itself (the merge-reminder hook does not see a `gh pr merge` inside a script), so
-  the Stop guard still holds on Claude Code and Antigravity; `release/*`, `backmerge/*` and
-  `coordinator/*` heads stay exempt (`next_exempt` in `hooks/lib.sh`). For a per-issue author it
-  prints the session to archive and removes its worktree. `review-merge.md` uses it; the manual
-  commands stay as the fallback. New `tests/merge-pr-test.sh`.
-  **Upgrade:** none.
-- `scripts/ledger-commit.sh <ledger> "<message>"` (#50, group "Coordinator cost"):
-  lint, commit (ledger paths only, plus optional extra paths), rebase and push the ledger in one
-  call with one line of output, replacing the
-  separate lint / add / commit / pull / push calls. SKILL.md, `state-files.md`, `workflow.md`,
-  `pitfalls.md` and every procedure that commits the ledger call it; `audit.md` installs the
-  ledger-lint pre-commit hook where it is missing. New `tests/ledger-commit-test.sh`; the structure
-  test checks the docs name it.
-  **Upgrade (each ledger):** `install-guards.sh <ledger-dir>` where the pre-commit hook is missing.
-- `bootstrap.sh` no longer requires a `changes` check (#45). The template's fast CI
-  (agent-project-template#4, C-045) has no `changes` job; each lane job decides in its first step
-  and always reports. Branch protection now requires the jobs of the new repo's
-  `.github/workflows/ci.yml` (so a removed lane is never required; rerun after removing one) plus any
-  `--check` names; matrix jobs or jobs with an expression name are skipped with a warning (add them
-  with `--check`). A private repo on GitHub Free still gets the 403 warning and continues.
-  `bootstrap-test.sh` checks the default list, a protected rerun after removing a lane, and runs in
-  CI against a minimal template when the private template is not checked out.
-  **Upgrade:** none (rerun `bootstrap.sh` on a repo after removing a lane, to refresh its required checks).
 - **0.12.0** (2026-11-26): Antigravity alongside Claude Code (#40). Every hook reads both
   payloads (`session_id` or `conversationId`, `tool_input` or `toolCall.args`) and answers in
   the runtime's own format; Claude Code output is unchanged. New `plugins/coordinator/plugin.json`

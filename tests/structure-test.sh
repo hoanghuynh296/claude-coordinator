@@ -278,8 +278,8 @@ assert any("ci-watch-reminder.sh" in x["command"] for e in h["UserPromptSubmit"]
 m = [e["matcher"] for e in h["PostToolUse"] if any("ci-watch-reminder.sh" in x["command"] for x in e["hooks"])]
 assert m and "ReadNotifications" in m[0] and "FetchInboxMessage" in m[0]
 PY3
-grep -q '^- \*\*0\.11\.0\*\*' "$root/README.md" && grep -q '^- \*\*0\.11\.1\*\*' "$root/README.md" && grep -q '^- \*\*0\.12\.0\*\*' "$root/README.md" && grep -q '"version": "0.12.0"' "$plugin/.claude-plugin/plugin.json" \
-  && ok "README changelog and plugin.json at 0.12.0" || bad "0.12.0 missing from README or plugin.json"
+grep -q '^- \*\*0\.11\.0\*\*' "$root/README.md" && grep -q '^- \*\*0\.11\.1\*\*' "$root/README.md" && grep -q '^- \*\*0\.12\.0\*\*' "$root/README.md" && grep -q '^- \*\*0\.14\.0\*\*' "$root/README.md" && grep -q '"version": "0.14.0"' "$plugin/.claude-plugin/plugin.json" \
+  && ok "README changelog and plugin.json at 0.14.0" || bad "0.14.0 missing from README or plugin.json"
 # Agents keep their Claude Code frontmatter (#40): Claude tool names, read-only Reviewer, model.
 python3 -I - "$plugin" <<'PY4' && ok "agents keep Claude Code frontmatter" || bad "agent frontmatter lost its Claude Code tools or model"
 import os, sys
@@ -530,7 +530,7 @@ for body, words in zip(steps[2::2], need):
     for x in words:
         assert x in flat, x
 # every issue whose entry has real upgrade steps is in the list
-for i in ("#10", "#38", "#50", "#53", "#54", "#56", "#57", "#58", "#59", "#64"):
+for i in ("#10", "#38", "#50", "#53", "#54", "#56", "#57", "#58", "#59", "#64", "#84", "#85"):
     assert re.search(re.escape(i) + r"\b", part), i
 PY
 n=$(python3 -I -c 'import sys; print(len(open(sys.argv[1], encoding="utf-8").read()))' "$skill/SKILL.md")
