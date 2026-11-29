@@ -140,6 +140,35 @@ cmp -s "$lock" "$w/ok.lock" && ok "unwritable settings: old lock put back" || ba
 rm -f "$cfg"; mv "$w/cfg.real" "$cfg"; chmod 755 "$w/ro"
 ls "$w/repo/.claude"/.lean-tools.* >/dev/null 2>&1 && bad "temp file left after failures" || ok "no temp file left after failures"
 
+echo "--- owner-approved defaults per unit kind (#56): each keeps exactly its groups, through a worktree"
+# kept <name> <groups>: every group outside <groups> is off, every one inside is untouched
+kept() {
+  local name="$1" groups="$2" d="$w/kind" out
+  rm -rf "$d" "$d-wt"; git init -q -b main "$d"
+  git -C "$d" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m init
+  git -C "$d" worktree add -q -b coordinator/lean-tools "$d-wt"
+  out="$(bash "$scripts/install-guards.sh" --tools "$groups" "$d-wt" 2>&1)" || { bad "$name: $out"; return; }
+  [[ -f "$d-wt/.claude/lean-tools.lock.json" && ! -e "$d/.claude" ]] || { bad "$name: lock not in the worktree"; return; }
+  if python3 -I - "$scripts/agent-tools.json" "$d-wt/.claude/settings.json" "$groups" <<'PY'
+import json, sys
+cat = json.load(open(sys.argv[1]))["groups"]; s = json.load(open(sys.argv[2]))
+keep = set(sys.argv[3].split()) - {"none"}
+deny = s["permissions"]["deny"]
+for g, v in cat.items():
+    off = ([x in deny for x in v.get("deny", [])]
+           + [s["skillOverrides"].get(x) == "off" for x in v.get("skillsOff", [])]
+           + [s.get("enabledPlugins", {}).get(x) is False for x in v.get("pluginsOff", [])]
+           + [s.get(x) is True for x in v.get("settingsOn", [])])
+    assert not any(off) if g in keep else all(off), g
+PY
+  then ok "$name keeps exactly: $groups"; else bad "$name does not keep exactly: $groups"; fi
+}
+kept "API, docs, CLI" "none"
+kept "web UI" "browser semi-design"
+kept "iOS" "ios-simulator"
+kept "API on Cloudflare" "cloudflare"
+kept "web UI on Cloudflare" "browser semi-design cloudflare"
+
 echo "--- refusals write nothing"
 cp "$cfg" "$w/before.json"
 if guards --tools "browser nosuch" >/dev/null; then bad "unknown group accepted"; else ok "unknown group refused"; fi

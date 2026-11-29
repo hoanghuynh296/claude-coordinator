@@ -260,6 +260,52 @@ lane jobs; run it locally with the template path when a change touches `bootstra
 
 ## Changes
 
+- **Unreleased**: lean agent tools reach existing unit repos (#56, release group "Upgrades and
+  parity", v0.14.0). No existing repo had `.claude/lean-tools.lock.json`, and agent first calls
+  still cost 73-85k tokens (a lean set saves about 25k per call). `references/profile.md` and the
+  PROFILE template name the owner-approved default groups per unit kind (`none` for API, docs and
+  CLI; `browser semi-design` for web UI; `ios-simulator` for iOS; plus `cloudflare` for units that
+  deploy there), and the unit table has a `Tools` column (the old `Tools:` line stays valid).
+  `audit.md` step 14 checks that the lock is committed on the integration branch and the row names
+  its groups, and flags the unit with #56 otherwise. The keys are Claude Code's; no effect
+  is claimed on Antigravity (`UNVERIFIED`).
+  `agent-tools-test.sh` runs every default; `structure-test.sh` covers the texts and that the list
+  below keeps every step, in order.
+  **Upgrade to 0.14.0 (each project, from 0.10.0 or later):** the ordered list of every Upgrade
+  item from 0.11.0 to 0.14.0; run it instead of collecting them. A step marked 0.11.0 applies
+  also to a project on 0.11.0 or 0.12.0 that never did it; skip what is already true. `<scripts>`
+  is the new kit's `plugins/coordinator/scripts`.
+  1. **Kit and coordinator.** The machine runs the new kit (Claude Code: plugin update;
+     Antigravity: `ag-install.sh --check` says `ok`). Rotate the coordinator onto it (an old
+     session runs the old scripts) and register the new one with its ledger and all unit dirs
+     (#59), without `--no-guard` if that was only for Claude Code builders (#64).
+  2. **`PROFILE.md`.** Unit table: rename "Integration limit" to "Release", `by feature group;
+     ceiling <N weeks or M PRs>` (0.11.0); models as `Claude: <model>, <effort>; Antigravity:
+     <model>`, the coordinator's too (#58); a `Tools` column with each unit's groups (#56, defaults
+     above; no owner question unless a unit needs others). Flow: `- Owner approves merges into:
+     none.` or the branches the owner names (#58). Log it in `DECISIONS.md`.
+  3. **`ROADMAP.md`, `COORDINATION.md`.** Regroup the roadmap under `#### Group <name> → vX.Y.Z
+     (large|small)`, each group's blocking debt under it, and write the open group in "Integration
+     ahead by" (both 0.11.0, entry "Migration" below); add "Pending starts" if missing (#53).
+  4. **Ledger hook, on every machine.** `<scripts>/install-guards.sh <ledger-dir>` once, for
+     0.10.0 to 0.14.0 together (#50, #57); then commit steps 2 and 3 with `ledger-commit.sh`.
+  5. **Each unit clone, on every machine.** `<scripts>/install-guards.sh --agent "<project>"
+     <unit>` (#10); every brief keeps the line "Your coordinator is the session
+     **Coordinator: <project>**".
+  6. **Each unit repo: one lean-tools PR** (0.11.0, #38, #56; needs python3; lanes of one repo
+     share one PR with the union of their groups). In a fresh worktree on a
+     `coordinator/lean-tools` branch from the integration branch:
+     `<scripts>/install-guards.sh --tools "<groups>" <worktree>`; when it warns that the lock is
+     missing (catalog entries are already there), run it again with `--adopt-existing`. Commit
+     `.claude/settings.json` and `.claude/lean-tools.lock.json` (`git add -f` when the repo
+     ignores `.claude/`), open the PR into the integration branch, review and merge it per `review-merge.md`. If a
+     project rule leaves these files to the unit, make it an issue for that unit instead.
+  7. **Agents.** Rotate each running agent once its current PR is merged: only a session started in
+     a worktree that has the merged settings gets the lean set, and its brief's "Tools:" line
+     names the groups. `blocked: need tool <group>` → add the group to the row, re-run step 6.
+  8. **Audit.** Run `audit.md` (step 13 prunes finished worktrees daily, 0.11.0; step 14 the kit
+     check, #54; step 15 stalled workers, #59), then set `Kit: 0.14.0 (...)` under `Updated:` in
+     `COORDINATION.md`. A step still open keeps the old `Kit:` value; name it in the report.
 - **Unreleased**: worker stall check on both runtimes (#59, release group "Upgrades and parity",
   v0.14.0). An Antigravity worker stalled about 50 minutes with uncommitted work and no report
   before anyone noticed; #10's report guard covers Claude Code agents only. New
@@ -314,7 +360,7 @@ lane jobs; run it locally with the template path when a change touches `bootstra
   **Upgrade (each unit repo with a lean tool set):** `install-guards.sh --tools "<the unit's
   Tools groups>" --adopt-existing <unit>` when `.claude/settings.json` holds catalog entries
   but no `.claude/lean-tools.lock.json` (the warning names them), then commit both files
-  through a PR; a unit without a lean tool set runs the 0.11.0 step.
+  through a PR; a unit without a lean tool set runs #56's step 6.
 - **Unreleased**: ledger lint budgets (#57, release group "Upgrades and parity", v0.14.0).
   `ledger-lint.sh` warns when a `coordination/handover/*.md` note is over 150 lines or 10k
   characters ("knowledge goes to the unit's docs"; `HANDOVER_MAX_LINES`,
