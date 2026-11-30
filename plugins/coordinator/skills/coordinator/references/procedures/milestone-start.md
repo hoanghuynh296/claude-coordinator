@@ -30,9 +30,8 @@ Start the named milestone or stretch of work. Reread `references/pitfalls.md`.
    - `standing` units without a session, and `per-issue` units: start a fresh session, named
      per the profile, with the profile's model and effort for this runtime, background from
      `references/templates/unit-brief.md` (plus `platform-brief.md` / `qa-brief.md`), prompt =
-     the link of its one issue. Start each in its own worktree and detach it to the top level right away
-     (`mcp__ccd_session_mgmt__detach_session`); if that is refused, the brief tells the agent
-     to detach itself, and otherwise ask the owner to drag it out. The brief names
+     the link of its one issue. Start each in its own worktree and detach it right away if it is nested
+     (`references/sessions.md`; the brief tells the agent to detach itself if that is refused). The brief names
      "Coordinator: <project>" as the session it reports to by message.
    - Cannot start sessions (owner on Remote Control, the coordinator runs as a terminal CLI
      session, or the tool is unavailable): launch the same briefs as background
