@@ -62,7 +62,7 @@ cadence uses them; then, per unit, the ordered release groups, each headed
 `Group <name> → vX.Y.Z (large|small)` and holding its issues (`#N title`, "blocked on" where
 needed) and the verification debt that blocks it; then the verification debt list: every `UNVERIFIED` claim, with
 what would verify it, its unit, since when, and what it waits on (agent, owner, money, device,
-deploy). Rows that wait on `agent` go first in the unit's backlog and block nothing; rows that wait
+deploy). Rows that wait on `agent` go first in the unit's backlog, and other work is still handed out; rows that wait
 on the owner are one line in the status report. The old form (What, Where, Verified by) stays valid.
 
 A large group says `Why:` and `Measure:` under its heading. When it is released it leaves the
