@@ -109,7 +109,7 @@ def write(path, rows, meta=None):
 agent = lambda i, kind, d: (i, "Agent", {"subagent_type": kind, "description": d, "prompt": "go"})
 send = lambda i, to, text: (i, "SendMessage", {"to": to, "message": text})
 M = 1_000_000
-first = call("a1", "10:00:00.000", "a", inp=M, tools=[agent("A1", "helper", "look"), send("A2", "c", "PR ready: 10")])
+first = call("a1", "10:00:00.000", "a", inp=M, tools=[agent("A1", "helper", "look"), send("A2", "c", "PR ready: 10"), send("A3", "c", "PR ready: all done")])
 write("a.jsonl", [title("Agent: x #1"), first])
 write("a/subagents/agent-h1.jsonl", [call("h1", "10:01:00", "a", inp=M, tools=[agent("H2", "helper", "deeper")])], {"toolUseId": "A1", "agentType": "helper"})
 write("a/subagents/agent-h2.jsonl", [call("h2", "10:02:00", "a", inp=M)], {"toolUseId": "H2", "agentType": "helper", "spawnDepth": 2})
@@ -129,6 +129,9 @@ write("y.jsonl", [title("Agent: x #8"), call("y1", "10:00:00", "y", inp=5, model
 write("c.jsonl", [title("Coordinator: x"), call("c1", "10:00:00", "c", tools=[agent("C1", "coordinator:reviewer", "Review PR 10")]),
     call("c2", "11:00:00", "c", tools=[send("C2", "rv", "Re-review PR 11 too"), send("C3", "rv", "thanks, PR 11 is done")])])
 write("c/subagents/agent-rv.jsonl", [call("v1", "10:01:00", "c", inp=M)], {"toolUseId": "C1", "agentType": "coordinator:reviewer"})
+# a reviewer launched for a known PR and an unknown one: not attributable to the known PR's issue
+write("c2.jsonl", [title("Coordinator: x"), call("d1", "10:00:00", "c2", tools=[agent("D1", "coordinator:reviewer", "Review PRs #13 and #999")])])
+write("c2/subagents/agent-rv2.jsonl", [call("v2", "10:01:00", "c2", inp=M)], {"toolUseId": "D1", "agentType": "coordinator:reviewer"})
 # compacted and resumed: the summary quotes a report and a title; old rows come again with their ids
 old = call("p1", "10:00:00", "p", inp=M, tools=[send("P1", "c", "PR ready: #11 aaaaaa1")])
 write("p.jsonl", [title("Agent: x #9"), old, {"type": "system", "subtype": "compact_boundary", "timestamp": "2026-01-02T10:30:00Z"},
@@ -137,12 +140,14 @@ write("p.jsonl", [title("Agent: x #9"), old, {"type": "system", "subtype": "comp
 pr = lambda n, head, title, body, files: {"repo": "o/x", "number": n, "head": head, "base": "develop", "title": title, "body": body,
     "merged_at": "2026-01-02T12:00:00Z", "files": files}
 json.dump([pr(10, "f/1", "one (#1)", "", [["a.py", 10], ["x/fixture.txt", 5]]), pr(11, "f/9", "nine", "Closes #9", [["a.py", 10]]),
-    pr(12, "release/v1", "Version 1 (#60)", "", [["a.py", 10]]), pr(13, "f/8", "eight", "Closes #8", [["a.py", 10]])],
+    pr(12, "release/v1", "Version 1 (#60)", "", [["a.py", 10]]), pr(13, "f/8", "eight", "Closes #8", [["a.py", 10]]),
+    pr(14, "f/2", "two", "Closes #2", [["a.py", 10]])],
     open(os.path.join(tmp, "uprs.json"), "w"))
 PY
 window=(--since 2026-01-02T09:00:00Z --until 2026-01-02T20:00:00Z)
 python3 -I "$script" report "$tmp/u" "${window[@]}" --prs "$tmp/uprs.json" --generated 'fixture\.txt$' --json > "$tmp/out.json"
 check "a fork sorted after its original: subagents and reports stay with the original" 'assert near(issues[1]["cost"], 12) and near(issues[77]["cost"], 4) and prs[10]["ready_heads"] == 1 and s["sessions_any_ready"] == 2, (issues.keys(), s)'
+check "a PR-ready report with no number is counted in data, not as a PR" 'assert d["ready_without_pr"] == 1 and s["sessions_2plus_prs"] == 0, (d, s)'
 check "a nested subagent follows its root session" 'assert ses["a/h2"]["issues"] == [1] and "a/h2" not in na'
 check "window is [since, until) to the fraction; outside and timeless calls are counted" 'assert issues[2]["calls"] == 2 and d["calls_outside_window"] == 3 and d["calls_without_time"] == 1 and issues[2]["partial"], (issues[2], d)'
 check "a session named after its first calls has its later role" 'assert ses["n"]["role"] == "coordinator" and near(sum(e["cost"] for e in o["not_attributable"] if e["id"] == "n"), 8)'
@@ -154,6 +159,7 @@ check "an excluded PR is no evidence for its branch" 'assert near(issues[6]["cos
 check "unpriced work is marked; the median takes complete, priced issues with a merged PR" 'assert issues[8]["unpriced_calls"] == 1 and near(s["median_issue_cost_complete"], 10), (issues[8], s)'
 check "a compacted, resumed session: rows once, its summary is no report" 'assert near(issues[9]["cost"], 8) and prs[11]["ready_heads"] == 2 and 55 not in issues, issues'
 check "a resume that asks for no review is no round" 'assert prs[10]["review_rounds"] == 1 and prs[11]["review_rounds"] == 1, prs'
+check "a subagent for a known and an unknown PR is not attributed to the known one" 'assert "c2/rv2" in na and near(issues[8]["cost"], 4), (na.keys(), issues[8])'
 check "--generated adds a pattern" 'assert (prs[10]["hand_lines"], prs[10]["generated_lines"]) == (10, 5)'
 
 python3 -I - "$script" "$tmp" <<'PY' && ok "reference, PR number and release forms" || bad "reference, PR number and release forms"
@@ -168,7 +174,9 @@ for text, want in [("PR ready: 198", [198]), ("PR ready: #198 abc1234", [198]), 
         ("PR ready: https://github.com/o/x/pull/32 (#9)", [32]), ("PR ready, CI green: #9 1.5b https://github.com/o/x/pull/32", [32]),
         ("PR ready: 5 fixes pushed", []), ("PR ready: 5 fixes (#12)", [12]), ("PR o/x#12", [12]), ("PR x#12", [12]), ("PR o/y#12", []),
         ("PR y#12, then PR 13", [13]), ("https://github.com/o/y/pull/3", []), ("see pull/44", [44]), ("PR 2 of #180", []), ("PR 2 of 4", []),
-        ("PR 3.4 notes", []), ("PR 218 of o/x", [218]), ("no number", []), ("PR ready: 1234567 pushed", [])]:
+        ("PR 3.4 notes", []), ("PR 218 of o/x", [218]), ("PR #12 of o/other", [12]),
+        ("PR ready (PR 198) head abc1234", [198]), ("PR ready: 198.", [198]), ("PR ready: 198 at abc1234", [198]), ("PR ready: 198 - CI green", [198]),
+        ("PR ready for #5: PR #12", [12]), ("PR ready: 1.5 done", []), ("PR ready: 5 at the end", []), ("PRs #1/#2 (part 1)", [1, 2]), ("PR #10 (Closes #1)", [10]), ("no number", []), ("PR ready: 1234567 pushed", [])]:
     eq(m.pr_numbers(text, "o/x"), want, text)
 def load(title="t", body="", head="f/1", base="develop"):
     path = os.path.join(sys.argv[2], "one.json")
@@ -176,7 +184,10 @@ def load(title="t", body="", head="f/1", base="develop"):
     return m.load_prs(path, None)[0][500]
 for body, want in [("Closes #1, #2", {1, 2}), ("Closes #1 and #2", {1, 2}), ("Fixes #1, #2, and #3", {1, 2, 3}), ("Closes o/y#92", set()), ("Closes o/x#92", {92}),
         ("Refs https://github.com/o/x/issues/8", {8}), ("Refs https://github.com/o/y/issues/8", set()), ("Part of: #4\nCloses #5", {4, 5}),
-        ("Closes #1, o/y#2 and #3", {1, 3}), ("see #9", set()), ("discloses #9", set())]:
+        ("Closes #1, o/y#2 and #3", {1, 3}),
+        ("Closes #1 / #2", {1, 2}), ("Closes #1/#2", {1, 2}), ("Closes #1 + #2", {1, 2}), ("Closes #1+#2", {1, 2}), ("Closes #1; #2", {1, 2}), ("Closes #1;#2", {1, 2}),
+        ("Closes #1 #2", {1, 2}), ("Closes #1 (part 1) and #2", {1, 2}), ("Closes #1 (see #5), #2 (part 2); #3", {1, 2, 3}), ("Closes #1\n#2 is another", {1}),
+        ("Closes #1 / o/y#2 + #3", {1, 3}), ("see #9", set()), ("discloses #9", set())]:
     eq(load(body=body)["refs"], want, body)
 eq(load(title="work (#3, o/y#4)")["refs"], {3}, "title")
 eq(m.pr_numbers(m.opening("x" * 153 + " PR #198 at")), [], "a cut number")
@@ -188,6 +199,22 @@ for title, head, base, want in [("Release the lock on exit", "fix/lock", "develo
     eq(load(title=title, head=head, base=base)["excluded"], want, (title, head))
 for ts, want in [("2026-01-02T00:00:00Z", True), ("2026-01-02T00:00Z", True), ("2026-01-02T00:00:00.5Z", True), ("2026-01-02T00:00:00+07:00", False), ("2026-01-02", False), ("2026-13-02T00:00:00Z", False), (None, False)]:
     eq(m.when(ts) is not None, want, ts)
+import time
+for text in ["x" * 20000, "a/" * 10000, "a-" * 10000, "#" * 20000, "PR " + "1" * 20000, "Closes " + "#1 " * 7000, "Closes " + "#1 (" * 5000]:
+    t = time.time(); m.refs_in(text, "o/x"); m.pr_numbers(text, "o/x"); m.pr_numbers("PR ready: " + text, "o/x"); m.load_prs  # noqa
+    import re as _re; _re.findall(m.KEYWORDS, text, _re.I)
+    if time.time() - t > 1: fails.append(("slow on a long text", text[:12], time.time() - t))
+# fetch: a gh that times out is a clean exit 1, not a traceback
+import subprocess, types
+def timeout(*a, **k): raise subprocess.TimeoutExpired("gh", 60)
+m.subprocess.run = timeout
+import contextlib, io
+try:
+  with contextlib.redirect_stderr(io.StringIO()):
+    m.fetch(types.SimpleNamespace(since="2026-01-01T00:00:00Z", repo="o/x", out=os.path.join(sys.argv[2], "t.json")))
+    fails.append(("a gh timeout", "no exit", 1))
+except SystemExit as e:
+    eq(e.code, 1, "a gh timeout exits 1")
 for f in fails: print("  ", f)
 sys.exit(bool(fails))
 PY
