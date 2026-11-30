@@ -2,8 +2,9 @@
 # scripts/prune-worktrees.sh against a local bare remote: dirty, untracked, unpushed, live
 # session, young, locked and stray worktrees are kept; a clean pushed old one is removed
 # (only with --apply), its branch kept; with --sessions, a branch with an open PR or a live
-# session on it is kept, and a failed PR lookup keeps it; --discard globs; a root path with a
-# space; argument errors.
+# session on it is kept, and a failed PR lookup keeps it; --discard globs; recent writes
+# in .venv, .next or node_modules do not make a worktree young; a root path with a space;
+# argument errors.
 set -uo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd -P)"
 script="$root/plugins/coordinator/scripts/prune-worktrees.sh"
@@ -31,7 +32,7 @@ grep -qxF -- "\$br" "$tmp/open-prs" 2>/dev/null && echo 1 || echo 0
 GH
 chmod +x "$tmp/gh"; export COORDINATOR_GH="$tmp/gh"; : >"$tmp/open-prs"
 q git -C "$R" checkout -b main
-echo a >"$R/a.txt"; echo 'node_modules/' >"$R/.gitignore"; q git -C "$R" add -A; q git -C "$R" commit -m init; q git -C "$R" push -u origin main
+echo a >"$R/a.txt"; printf 'node_modules/\n.venv/\n.next/\n*.log\n' >"$R/.gitignore"; q git -C "$R" add -A; q git -C "$R" commit -m init; q git -C "$R" push -u origin main
 
 # mk <name>: a worktree on a new branch with one commit, pushed.
 mk() { q git -C "$R" worktree add "$W/$1" -b "b/$1" main
@@ -52,6 +53,19 @@ mk locked; q git -C "$R" worktree lock "$W/locked"; age "$W/locked"
 mk gen; mkdir -p "$W/gen/apps/web"; echo gen >"$W/gen/apps/web/AGENTS.md"; age "$W/gen"
 mk genplus; mkdir -p "$W/genplus/apps/web"; echo gen >"$W/genplus/apps/web/AGENTS.md"; echo x >"$W/genplus/other.txt"; age "$W/genplus"
 mk ignored; mkdir -p "$W/ignored/node_modules/x"; echo x >"$W/ignored/node_modules/x/i.js"; age "$W/ignored"
+# Generated folders written just now, at the top and nested; the rest is old.
+# write_gen <worktree> <folder>: the folder and its parents old, one fresh file inside it.
+write_gen() { mkdir -p "$W/$1/$2/sub"; age "$W/$1"; echo x >"$W/$1/$2/sub/fresh"; touch "$W/$1/$2" "$W/$1/$2/sub"; }
+mk venv; write_gen venv .venv/lib/__pycache__; touch "$W/venv/.venv"
+mk next; write_gen next apps/web/.next
+mk nmfresh; write_gen nmfresh apps/web/node_modules
+mk genyoung; write_gen genyoung .venv; echo x >"$W/genyoung/run.log"; touch -t 202601010000 "$W/genyoung"
+mk venvname; write_gen venvname .venvs; touch -t 202601010000 "$W/venvname"
+mk venvdirty; write_gen venvdirty .venv; echo changed >>"$W/venvdirty/a.txt"; touch -t 202601010000 "$W/venvdirty/a.txt"
+mk venvunpushed; echo more >"$W/venvunpushed/f.txt"; q git -C "$W/venvunpushed" commit -am more; write_gen venvunpushed .venv
+mk venvlive; write_gen venvlive .venv
+mk nextfile; age "$W/nextfile"; mkdir -p "$W/nextfile/d"; printf '.next\n' >>"$R/.git/info/exclude"; echo x >"$W/nextfile/.next"; touch -t 202601010000 "$W/nextfile" "$W/nextfile/d"
+q git -C "$R" worktree add --detach "$W/.venv" main; age "$W/.venv"; echo x >"$W/.venv/now.log"; touch -t 202601010000 "$W/.venv"
 mk openpr; age "$W/openpr"; echo b/openpr >>"$tmp/open-prs"
 mk sessbr; age "$W/sessbr"
 mk sessmerged; age "$W/sessmerged"
@@ -61,6 +75,7 @@ touch -t 202601010000 "$W/stray-folder" "$W/stray-folder/file"
 
 cat >"$tmp/sessions.json" <<JSON
 [{"sessionId":"a","cwd":"$W/live/sub","isArchived":false},
+ {"sessionId":"a2","cwd":"$W/venvlive","isArchived":false},
  {"sessionId":"b","cwd":"$W/archived","isArchived":true},
  {"sessionId":"c","cwd":"$tmp/elsewhere","isArchived":false},
  {"sessionId":"d","cwd":"$tmp","branch":"b/sessbr","prState":"OPEN","isArchived":false},
@@ -96,13 +111,23 @@ expect_line "young -> KEEP" "KEEP" young "modified in the last 6h"
 expect_line "locked -> KEEP" "KEEP" locked "locked"
 expect_line "generated file without --discard -> KEEP" "KEEP" gen "uncommitted changes"
 expect_line "ignored files only -> REMOVE" "REMOVE" ignored
+expect_line "fresh write in .venv/**/__pycache__ only -> REMOVE" "REMOVE" venv
+expect_line "fresh write in a nested .next only -> REMOVE" "REMOVE" next
+expect_line "fresh write in a nested node_modules only -> REMOVE" "REMOVE" nmfresh
+expect_line "fresh ignored file outside .venv -> KEEP" "KEEP" genyoung "modified in the last 6h (run.log)"
+expect_line "fresh write in .venvs (another name) -> KEEP" "KEEP" venvname "modified in the last 6h (.venvs"
+expect_line "fresh .venv, dirty -> KEEP" "KEEP" venvdirty "uncommitted changes"
+expect_line "fresh .venv, unpushed -> KEEP" "KEEP" venvunpushed "unpushed"
+expect_line "fresh .venv, live session -> KEEP" "KEEP" venvlive "live session"
+expect_line "fresh file (not folder) named .next -> KEEP" "KEEP" nextfile "modified in the last 6h (.next)"
+expect_line "worktree itself named .venv is still checked -> KEEP" "KEEP" .venv "modified in the last 6h (now.log)"
 expect_line "branch with an open PR -> KEEP" "KEEP" openpr "open PR"
 expect_line "live session on the branch, PR open -> KEEP" "KEEP" sessbr "live session is on branch b/sessbr"
 expect_line "session on the branch, PR merged -> REMOVE" "REMOVE" sessmerged
 expect_line "detached HEAD on a pushed commit -> REMOVE" "REMOVE" detached
 expect_line "stray folder -> STRAY, not deleted" "STRAY" stray-folder
 [[ -f "$W/stray-folder/file" ]] && ok "stray folder still there" || bad "stray folder deleted"
-for w in dirty untracked unpushed live young locked gen genplus openpr sessbr; do
+for w in dirty untracked unpushed live young locked gen genplus openpr sessbr genyoung venvname venvdirty venvunpushed venvlive nextfile .venv; do
   [[ -d "$W/$w" ]] || bad "$w was deleted"
 done
 [[ "$(cat "$W/dirty/a.txt")" == *changed* ]] && ok "dirty change survives" || bad "dirty change lost"

@@ -14,7 +14,9 @@ Rules:
    integration branch named in your brief, at `<repo>/.claude/worktrees/builder-<short name>`
    (the coordinator's edit guard lets you write there and nowhere else in the repo):
    `git -C <repo> fetch origin && git -C <repo> worktree add <repo>/.claude/worktrees/builder-<short name> -b <branch> origin/<integration>`.
-   Use absolute paths inside it for every edit.
+   Use absolute paths inside it for every edit. Disk: follow the group's worktree standard when
+   the brief names one; draft screenshots and other scratch files go outside the worktree (the
+   session scratchpad): an untracked file stops it being pruned.
 2. Commit after every step. Push the branch right after the first commit
    (`git push -u origin <branch>`), then after every commit. A worktree with no pushed commits
    can be cleaned up during a pause, and the work is lost.

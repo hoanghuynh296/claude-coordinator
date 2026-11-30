@@ -9,7 +9,8 @@
 # that is itself such a directory is checked alone) and removes it only when ALL of these hold:
 #   1. it is a registered, unlocked git worktree (a stray folder is reported, never deleted);
 #   2. nothing in it was modified for N hours (default 6): files in the worktree (skipping
-#      .git, node_modules) and its HEAD, index and reflog in the git dir;
+#      .git, node_modules and the generated folders .venv, .next at any depth) and its HEAD,
+#      index and reflog in the git dir;
 #   3. `git status --porcelain --untracked-files=all` is empty, or every line is a path that
 #      matches a --discard glob (bash pattern; `*` also matches `/`);
 #   4. HEAD is contained in a remote-tracking branch (`git branch -r --contains HEAD`);
@@ -119,11 +120,17 @@ size_kb() { du -sk "$1" 2>/dev/null | awk '{print $1+0}'; }
 human() { awk -v k="$1" 'BEGIN { if (k >= 1048576) printf "%.1f GB", k/1048576; else printf "%.0f MB", k/1024 }'; }
 keep() { kept=$((kept+1)); echo "KEEP $1: $2"; }
 
-# Prints the first path modified in the last N minutes, empty if none.
+# Prints the first path modified in the last N minutes, empty if none. Generated folders are
+# skipped (a server or test run writes there after the work ended); only the age check skips
+# them: check 3 still keeps a worktree where one is not ignored. `find .` from inside, so a
+# worktree that is itself named like a skipped folder is still checked.
 recent_change() { # dir gitdir minutes
   local d="$1" g="$2" m="$3" f
   [[ "$m" -gt 0 ]] || return 0   # --min-age-hours 0: no age check
-  f="$(find "$d" \( -name .git -o -name node_modules \) -prune -o -mmin "-$m" -print 2>/dev/null | head -1)"
+  cd "$d" 2>/dev/null || { printf '%s' "$d"; return 0; }   # callers use $(...): no leak
+  f="$(find . \( -name .git -o -name node_modules -o -type d \( -name .venv -o -name .next \) \) -prune \
+         -o -mmin "-$m" -print 2>/dev/null | head -1)"
+  [[ -z "$f" ]] || f="$d/${f#./}"
   if [[ -z "$f" && -n "$g" ]]; then
     f="$(find "$g/HEAD" "$g/index" "$g/logs/HEAD" -mmin "-$m" -print 2>/dev/null | head -1)"
   fi
