@@ -14,13 +14,15 @@ transcript text, titles, branches or paths. Rules (also in references/procedures
   context   input + cache write + cache read of one call; "over" is more than 250,000
   effort    the `effort` the transcript records per call, never the start parameters
   issue     the session title at that point ("Agent: x #12"), checked against the branch's PR;
-            subagents follow the session that launched them, a coordinator's reviewer its PR
+            subagents follow the session that launched them; a coordinator's subagent goes to its
+            PR's issue when that PR names exactly one
   round     a reviewer launched or resumed on a commit not reviewed before (two reviewers on one
-            head are one round); without a commit in the text: a launch, or a resume to re-review
+            head are one round); a launch that names no commit counts, and a resume
+            that names none counts when it asks for a re-review
   ready     distinct head SHAs an agent reported as "PR ready" for a PR
 Python 3 standard library only.
 """
-import argparse, collections, glob, json, os, re, statistics, subprocess, sys
+import argparse, collections, datetime, glob, json, os, re, statistics, subprocess, sys
 
 OVER = 250_000
 # $ per million tokens: input, output, cache read. Cache write: 1.25 x input (5 min), 2 x (1 hour).
@@ -31,17 +33,81 @@ GENERATED = (r"(^|/)(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yar
              r"|poetry\.lock|Cargo\.lock|go\.sum|Gemfile\.lock|composer\.lock)$"
              r"|(^|/)(generated|__generated__|__snapshots__|node_modules|dist|vendor)/"
              r"|\.(gen|generated|min)\.\w+$|\.(snap|csv|tsv|jsonl|svg|map)$|(^|/)openapi\.json$")
-RELEASE = r"^(chore\W{0,3})?(release|back-?merge)\b"
-REFS = r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?|part of)\b:?\s+(?:[\w.-]+/[\w.-]+)?#(\d+)"
+LONG_LIVED = r"(main|master|develop|dev|staging|production)"
+RELEASE_HEAD = r"(release/|release-v?\d|back-?merge\b)|" + LONG_LIVED + "$"  # a long-lived head: develop -> main, main -> develop
+RELEASE_TITLE = r"(chore\W{0,3})?(release:? v?\d+(\.\d|\b)|back-?merge\b.*(\bv?\d|\binto\b)|merge " + LONG_LIVED + r" into\b)"
+OPEN_PR = r"\b(?:PRs?|pull requests?)\b"
+REF = (r"(?:https?://github\.com/(?P<url>[\w.-]+/[\w.-]+)/(?:issues|pull)/|"
+       r"(?:(?P<repo>[\w.-]+(?:/[\w.-]+)?)|(?<![\w/.-]))#)(?P<n>\d+)\b")
+PLAIN = re.sub(r"\(\?P<\w+>", "(?:", REF)
+LIST = PLAIN + r"(?:\s*(?:,|&|\band\b|\bor\b)+\s*(?:(?:and|or)\s+)?" + PLAIN + ")*"
+KEYWORDS = r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?|part of)\b:?\s+(" + LIST + ")"
+NOT_REPO = {"pr", "prs", "issue", "issues", "request", "task", "bug"}  # "PR#10" names no repo
+
+
+def die(text, code):
+    print(f"process-report: {text}", file=sys.stderr)
+    sys.exit(code)
+
+
+def when(ts):
+    """Seconds since the epoch of a UTC `...Z` time, or None. (As text, "00.5Z" sorts before "00Z".)"""
+    try:
+        if re.match(r"\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?Z$", ts or ""):
+            whole, _, part = ts[:-1].partition(".")
+            fmt = "%Y-%m-%dT%H:%M:%S" if whole.count(":") == 2 else "%Y-%m-%dT%H:%M"
+            return datetime.datetime.strptime(whole + "+0000", fmt + "%z").timestamp() + float("0." + (part or "0"))
+    except ValueError:
+        pass
+    return None
+
+
+def refs_in(text, repo):
+    """Issue or PR numbers of this repo in a text, in order; references to another repo are dropped."""
+    out = []
+    for m in re.finditer(REF, text):
+        name = m["url"] or (m["repo"] if (m["repo"] or "").lower() not in NOT_REPO else None)
+        mine = not name or not repo or name.lower() in (repo.lower(), repo.lower().split("/")[-1])
+        out += [int(m["n"])] if mine else []
+    return out
+
+
+def pr_numbers(text, repo=""):
+    """The PR(s) a message is about: "PR 198", "PRs #1 and #2", "PR ready: 198", a pull URL."""
+    first = text.split("\n")[0]
+    if re.match(r"PR ready", first):  # its link beats an issue number in front of it
+        urls = [u.group(0) for u in re.finditer(r"https?://github\.com/[\w./-]+/pull/\d+", first)]
+        if urls:
+            return refs_in(urls[0], repo)
+        # a bare number only where a PR number stands ("PR ready: 5 fixes" is none)
+        m = re.match(r"PR ready\W*?(?<!\d)(\d{1,6})\b(?=\s*(?:$|[,;:(]|head\b|[0-9a-f]{7}))", first)
+        return [int(m.group(1))] if m else refs_in(first, repo)[:1]
+    for m in re.finditer(OPEN_PR + r"[\s:-]*(?:(?P<list>" + LIST + r")|#?(?P<bare>\d{1,6})\b(?!\.\d)(?!\s+of\s+[#\d]))"
+                         r"|(?P<url>https?://github\.com/[\w./-]+/pull/\d+)|(?<![\w/])pull/(?P<path>\d+)", text, re.I):
+        bare = m["bare"] or m["path"]  # "PR 2 of 4" is a part, not a number
+        found = [int(bare)] if bare else refs_in(m["list"] or m["url"], repo)
+        if found:
+            return found
+    return []
 
 
 def fetch(a):
+    since = when(a.since)
+    if since is None:
+        die("--since must be a UTC time like 2026-01-31T00:00:00Z", 2)
+
     def gh(path):
-        return json.loads(subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True).stdout)
+        try:
+            r = subprocess.run(["gh", "api", path], capture_output=True, text=True, timeout=60)
+            if r.returncode:
+                die(f"gh api {path}: {r.stderr.strip()}", 1)
+            return json.loads(r.stdout)
+        except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+            die(f"gh api {path}: {e}", 1)
     prs, page = [], 1
     while True:
         batch = gh(f"repos/{a.repo}/pulls?state=all&sort=updated&direction=desc&per_page=100&page={page}")
-        fresh = [p for p in batch if p["updated_at"] >= a.since]
+        fresh = [p for p in batch if when(p["updated_at"]) >= since]
         for p in fresh:
             files, n = [], 1
             while p["merged_at"]:
@@ -50,7 +116,9 @@ def fetch(a):
                 if len(part) < 100:
                     break
                 n += 1
-            prs.append({"number": p["number"], "title": p["title"], "body": p["body"] or "", "head": p["head"]["ref"],
+            if len(files) >= 3000:
+                print(f"warning: PR {p['number']} lists {len(files)} files, the API's limit; its size is too low", file=sys.stderr)
+            prs.append({"repo": a.repo, "number": p["number"], "title": p["title"], "body": p["body"] or "", "head": p["head"]["ref"],
                         "base": p["base"]["ref"], "merged_at": p["merged_at"], "files": files})
         if len(fresh) < 100:
             break
@@ -66,17 +134,22 @@ def size_class(lines):
 
 def load_prs(path, extra):
     out = {}
-    rule = re.compile(GENERATED + (f"|{extra}" if extra else ""))
-    for p in json.load(open(path)) if path else []:
-        refs = set(map(int, re.findall(REFS, p["body"], re.I))) | set(map(int, re.findall(r"#(\d+)", p["title"])))
+    try:
+        rule = re.compile(GENERATED + (f"|{extra}" if extra else ""))
+        raw = json.load(open(path)) if path else []
+    except (OSError, ValueError, re.error) as e:
+        die(e, 2)
+    repo = next((p.get("repo") or "" for p in raw), "")
+    for p in raw:
+        refs = set(refs_in(p["title"], repo)).union(*(refs_in(m, repo) for m in re.findall(KEYWORDS, p["body"], re.I)))
         hand = sum(n for f, n in p["files"] if not rule.search(f))
         fix = re.match(r"(fix|hotfix)\b", p["title"], re.I) or re.match(r"(fix|hotfix)/", p["head"])
-        out[p["number"]] = {"pr": p["number"], "head": p["head"], "merged_at": p["merged_at"], "refs": refs,
+        out[p["number"]] = {"pr": p["number"], "head": p["head"], "merged_at": when(p["merged_at"]), "refs": refs,
                             "hand": hand, "generated": sum(n for _, n in p["files"]) - hand, "type": "fix" if fix else "feature",
-                            "excluded": bool(re.match(RELEASE, p["title"], re.I) or re.match(RELEASE, p["head"], re.I))}
+                            "excluded": bool(re.match(RELEASE_TITLE, p["title"], re.I) or re.match(RELEASE_HEAD, p["head"], re.I))}
     for p in out.values():  # "#N" in a title may be another PR
         p["refs"] -= set(out)
-    return out
+    return out, repo
 
 
 class Transcript:
@@ -107,13 +180,14 @@ class Transcript:
                 # other rows (api-request-blob) repeat assistant messages without usage or time
                 if r.get("type") != "assistant" or not isinstance(m, dict):
                     continue
-                mid, where = m.get("id") or r.get("uuid"), dict(ts=r.get("timestamp") or "", title=title, branch=r.get("gitBranch"))
+                mid, where = m.get("id") or r.get("uuid"), dict(
+                    ts=when(r.get("timestamp")) or 0, title=title, branch=r.get("gitBranch"), sid=r.get("sessionId"))
                 if m.get("model") == "<synthetic>":
                     self.synthetic.add(mid)
                 elif isinstance(m.get("usage"), dict):
                     old = self.calls.get(mid, {})  # streamed duplicates: last usage wins
                     self.calls[mid] = {**where, "id": mid, "model": m.get("model") or "unknown", "usage": m["usage"],
-                                       "sid": r.get("sessionId"), "ts": old.get("ts") or where["ts"],
+                                       "ts": old.get("ts") or where["ts"],
                                        "effort": r.get("effort") or r.get("perTurnEffort") or old.get("effort") or "unknown"}
                 else:
                     self.no_usage.add(mid)
@@ -152,15 +226,20 @@ def cost_of(c):
     return usd * (factor if limit and c["ctx"] > limit else 1) / 1e6
 
 
-def pr_number(text):
-    m = re.search(r"pull/(\d+)", text) or re.search(r"\bPR:?\s*(?:ready\W[^#\n]*)?(?:[\w.-]+/[\w.-]+)?#?(\d+)\b"
-                                                 r"(?!\s+of\s+[#\d])", text, re.I)  # "PR 2 of 4" is a part, not a number
-    return int(m.group(1)) if m else None
-
-
 def opening(text, size=160):
     """The start of a message, without a cut last word (a cut "#198" reads as another PR)."""
     return text if len(text) <= size else (text[:size].rsplit(None, 1) or [""])[0]
+
+
+def originals(files, table):
+    """{id: (file, record)} of one table over all files; a fork's copies give way to the session that wrote them."""
+    out, copies = {}, 0
+    for f in files:
+        for k, rec in getattr(f, table).items():
+            copies += k in out
+            if k not in out or (rec["sid"] == f.session and out[k][1]["sid"] != out[k][0].session):
+                out[k] = (f, rec)
+    return out, copies
 
 
 def shas(text):
@@ -168,14 +247,13 @@ def shas(text):
 
 
 class Attribution:
-    def __init__(self, files, prs):
-        self.prs = prs
+    def __init__(self, files, prs, repo=""):
+        self.prs, self.repo = prs, repo
         self.branches = collections.defaultdict(set)
         for p in prs.values():
             if not p["excluded"]:
                 self.branches[p["head"]] |= p["refs"]
-        self.launches = {k: v for f in files for k, v in sorted(f.launches.items())}
-        self.sends = {k: v for f in files for k, v in sorted(f.sends.items())}  # copies in forks: one per tool id
+        self.launches, self.sends = ({k: rec for k, (_, rec) in originals(files, t)[0].items()} for t in ("launches", "sends"))
         self.agents = {f.agent: f for f in sorted(files, key=lambda f: bool(f.meta)) if f.sub}  # a fork's copy has no meta
         self.to = collections.defaultdict(list)
         for s in sorted(self.sends.values(), key=lambda s: s["ts"]):
@@ -198,7 +276,7 @@ class Attribution:
         """PR numbers a subagent was launched or resumed for."""
         l = self.launches.get(f.meta.get("toolUseId"))
         texts = ([l["text"]] if l else [f.meta.get("description") or ""]) + [opening(s["text"]) for s in self.to[f.agent]]
-        return {n for n in map(pr_number, texts) if n}
+        return {n for t in texts for n in pr_numbers(t, self.repo)}
 
     def sub(self, f, depth=0):
         f = self.agents.get(f.agent, f)
@@ -224,15 +302,16 @@ def add(d, key, c):
 
 def rounds(at, inside):
     """Per PR: reviewer passes and the heads reported ready. Returns (per PR, ready PRs per session, reviews of no known PR)."""
+    first = lambda text: next(iter(pr_numbers(text, at.repo)), None)
     per = collections.defaultdict(lambda: {"review_rounds": 0, "ready": set(), "seen": set()})
     events = {k: (l["ts"], l["text"], None) for k, l in at.launches.items() if "reviewer" in l["type"]}
     for agent, f in at.agents.items():
         l = at.launches.get(f.meta.get("toolUseId"))
         if l and "reviewer" in l["type"]:
-            events.update({k: (s["ts"], s["text"][:600], pr_number(l["text"])) for k, s in at.sends.items() if s["to"] == agent})
+            events.update({k: (s["ts"], s["text"][:600], first(l["text"])) for k, s in at.sends.items() if s["to"] == agent})
     unknown = 0
     for ts, text, resumed in sorted(events.values(), key=lambda e: e[0]):
-        pr = pr_number(opening(text)) or resumed or pr_number(text)
+        pr = first(opening(text)) or resumed or first(text)
         if not pr:
             unknown += inside(ts)
             continue
@@ -245,7 +324,7 @@ def rounds(at, inside):
         head = s["text"].split("\n")[0]
         if not head.startswith("PR ready") or role_of(s["title"]) != "agent" or not inside(s["ts"]):
             continue
-        pr = pr_number(head) or next(map(int, re.findall(r"#(\d+)", head)), None)
+        pr = first(head)
         sessions[s["file"].session].append(pr)
         found = re.findall(r"head\W+(?:SHA\W+)?([0-9a-f]{7})", s["text"]) or sorted(shas(head)) or sorted(shas(s["text"]))[:1]
         if pr:
@@ -254,27 +333,37 @@ def rounds(at, inside):
 
 
 def report(a):
-    paths = sorted({p for t in a.target for p in ([t] + glob.glob(t[:-6] + "/**/*.jsonl", recursive=True) if t.endswith(".jsonl")
-                                                  else glob.glob(os.path.join(t, "**/*.jsonl"), recursive=True))})
-    files = [Transcript(p) for p in paths]
-    prs = load_prs(a.prs, a.generated)
-    at = Attribution(files, prs)
-    inside = lambda ts: a.since <= ts < a.until
-    owner, copies = {}, 0
-    for f in files:
-        for mid, c in f.calls.items():
-            if mid in owner:
-                copies += 1
-            if mid not in owner or (c["sid"] == f.session and owner[mid][0].session != owner[mid][1]["sid"]):
-                owner[mid] = (f, c)
+    since, until = when(a.since), when(a.until)
+    if since is None or until is None or since >= until:
+        die("--since and --until must be UTC times like 2026-01-31T00:00:00Z, in order", 2)
+    paths = set()
+    for t in a.target:
+        if not os.path.exists(t):
+            die(f"no such file or folder: {t}", 2)
+        folder = t[:-6] if t.endswith(".jsonl") else t
+        found = ([t] if t.endswith(".jsonl") else []) + glob.glob(os.path.join(glob.escape(folder), "**/*.jsonl"), recursive=True)
+        if not found:
+            print(f"warning: no transcripts in {t}", file=sys.stderr)
+        paths |= set(found)
+    if not paths:
+        die("no transcripts found", 2)
+    prs, repo = load_prs(a.prs, a.generated)
+    files = [Transcript(p) for p in sorted(paths)]
+    at = Attribution(files, prs, repo)
+    inside = lambda ts: bool(ts) and since <= ts < until
+    owner, copies = originals(files, "calls")
+    outside = timeless = 0
     sessions, issues, na, unpriced, total, groups, partial = {}, {}, {}, collections.Counter(), 0.0, {}, set()
     for f, c in owner.values():
         role, issue, why = at.sub(f) if f.sub else at.main(c)
         if not inside(c["ts"]):
             partial.add(issue)
+            timeless += not c["ts"]
+            outside += bool(c["ts"])
             continue
         c["cost"] = cost_of(c)
-        if c["cost"] is None:
+        free = c["cost"] is None
+        if free:
             unpriced[c["model"]] += 1
             c["cost"] = 0.0
         total += c["cost"]
@@ -288,8 +377,10 @@ def report(a):
         add(s["runs"], f"{c['model']}/{c['effort']}", c)
         add(groups, f"{role}/{s['kind']}", c)
         if issue:
-            e = issues.setdefault(issue, {"issue": issue, "sessions": set(), "runs": {}, "reviewer_cost": 0.0, "calls": 0, "cost": 0.0, "over": 0.0})
+            e = issues.setdefault(issue, {"issue": issue, "sessions": set(), "runs": {}, "reviewer_cost": 0.0, "unpriced_calls": 0,
+                                           "calls": 0, "cost": 0.0, "over": 0.0})
             e["sessions"] |= set() if f.sub else {sid}
+            e["unpriced_calls"] += free
             e["reviewer_cost"] += c["cost"] if reviewer else 0
             add(e["runs"], f"{c['model']}/{c['effort']}", c)
             add({0: e}, 0, c)
@@ -313,6 +404,7 @@ def report(a):
                          for k in sorted({k for s in sessions.values() for k in s["runs"]})}
     out = {"window": [a.since, a.until],
            "data": {"files": len(files), "calls": sum(s["calls"] for s in sessions.values()), "copied_calls_dropped": copies,
+                    "calls_outside_window": outside, "calls_without_time": timeless,
                     "calls_without_usage": sum(len(f.no_usage) for f in files), "synthetic": sum(len(f.synthetic) for f in files),
                     "unreadable_lines": sum(f.bad for f in files), "unpriced_calls": dict(unpriced)},
            "summary": {"cost": total, "cost_on_issues": sum(e["cost"] for e in issues.values()),
@@ -328,7 +420,7 @@ def report(a):
                        "median_all_lines": med([r["hand_lines"] + r["generated_lines"] for r in work]),
                        "reviews_of_unknown_pr": unknown, "reviewed_prs": sum(r["review_rounds"] > 0 for r in work),
                        "mean_rounds_reviewed": ratio(sum(r["review_rounds"] for r in work), sum(r["review_rounds"] > 0 for r in work)),
-                       "median_issue_cost_complete": med([e["cost"] for e in issues.values() if not e["partial"]])},
+                       "median_issue_cost_complete": med([e["cost"] for e in issues.values() if e["prs"] and not e["partial"] and not e["unpriced_calls"]])},
            "issues": [issues[n] for n in sorted(issues)], "prs": rows,
            "sessions": sorted(sessions.values(), key=lambda s: -s["cost"]),
            "not_attributable": [{"id": k[0], "reason": k[1], **e} for k, e in sorted(na.items(), key=lambda x: -x[1]["cost"])]}
@@ -348,10 +440,10 @@ def report(a):
         print(f"## {part}  {' .. '.join(out['window'])}")
         for k, v in out[part].items():
             print(f"- {k}: {json.dumps(v)}")
-    print("\n| issue | kind | cost | over 250k | reviewer | sessions | PRs | hand lines | partial |\n|---|---|---|---|---|---|---|---|---|")
+    print("\n| issue | kind | cost | over 250k | reviewer | sessions | PRs | hand lines | not comparable |\n|---|---|---|---|---|---|---|---|---|")
     for e in out["issues"]:
         print(f"| #{e['issue']} | {e['kind']} | {e['cost']:.2f} | {100 * e['over'] / (e['cost'] or 1):.0f}% | {e['reviewer_cost']:.2f} | "
-              f"{len(e['sessions'])} | {' '.join(map(str, e['prs']))} | {e['hand_lines']} | {'yes' if e['partial'] else ''} |")
+              f"{len(e['sessions'])} | {' '.join(map(str, e['prs']))} | {e['hand_lines']} | {'partial ' * e['partial']}{'unpriced' * (e['unpriced_calls'] > 0)} |")
     print("\n| PR | hand lines | generated | review rounds | ready heads |\n|---|---|---|---|---|")
     for r in out["prs"]:
         if not r["excluded"]:
@@ -375,8 +467,8 @@ def main():
     f.add_argument("--out", required=True)
     r = sp.add_parser("report")
     r.add_argument("target", nargs="+")
-    r.add_argument("--since", default="")
-    r.add_argument("--until", default="9999")
+    r.add_argument("--since", required=True)
+    r.add_argument("--until", required=True)
     r.add_argument("--prs")
     r.add_argument("--generated")
     r.add_argument("--json", action="store_true")

@@ -54,13 +54,21 @@ python3 -I <plugin>/scripts/process-report.py report ~/.claude/projects/<slug of
   `token-report.py` keeps its own fixed weights, so do not mix the two figures.
 - **Issue**: the session title when the call was made, so a same-session Next is split. No issue,
   several, or a title that disagrees with the branch's PR goes to "not attributable", with the
-  reason. A coordinator's own cost is always there; its Reviewer goes to the PR's issue. Issues +
-  not attributable = total.
+  reason. A coordinator's own cost is always there. A subagent follows the session that launched it;
+  one launched by a coordinator (its Reviewer) goes to its PR's issue when that PR names exactly one,
+  else to "not attributable". References to another repo are ignored. Issues + not attributable =
+  total.
 - **Compare** issues of the same `kind` (feature or fix / hand-written lines: S to 200, M to 600,
-  L to 1500, XL) and leave out `partial` ones (work outside the window).
+  L to 1500, XL) and leave out those marked `partial` (work outside the window) or
+  `unpriced`. `median_issue_cost_complete` does both and takes only issues with a merged PR.
 - **PR size**: additions + deletions. Generated = lockfiles, generated / snapshot / dist / vendor
   folders, `*.gen.*`, `*.min.*`, `.snap .csv .tsv .jsonl .svg .map`, `openapi.json` (`--generated`
-  adds a pattern). Tests count. Release and back-merge PRs are excluded by title or branch.
-- **Review rounds**: Reviewer subagents launched or resumed on a commit not reviewed before. **Ready
+  adds a pattern). Tests count. Excluded: a `release/`, `release-<version>` or `backmerge` head, a
+  long-lived branch as the head (develop into main, main into develop), and titles that name a
+  release version, a back-merge or "Merge main into ...".
+- **Review rounds**: Reviewer launches and resumes that name a commit not named before for that PR.
+  A launch that names no commit counts as a round; a resume that names none counts only when it asks
+  for a re-review. **Ready
   heads**: distinct head SHAs reported "PR ready"; it also rises for a red CI or a merge of the base.
-  Reviews done in a session of their own, or on Antigravity, are not seen.
+  Reviews done in a session of their own are not seen. Antigravity work is not in these transcripts
+  at all: its issues look cheaper or are missing, so averages are biased. Say so in a report.
