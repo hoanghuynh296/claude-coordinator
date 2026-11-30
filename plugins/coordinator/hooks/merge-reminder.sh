@@ -16,7 +16,10 @@
 # (COORDINATOR_GH_DEADLINE, default 20 s; hooks.json gives the hook 45 s). Fail open: when gh
 # cannot answer, when a `gh ... pr merge` outside a plain argument is seen but not parsed, or when
 # the parser itself fails, nothing is recorded and the reminder is shown anyway (only a state gh reports as OPEN stays
-# silent). After a `cd` (and no -R / GH_REPO=) the PR is not looked up: the reminder is shown. A user prompt is not read here.
+# silent). A PR whose repo is not certain is not looked up, only reminded: after a `cd` (also in an
+# outer command, `cd x && bash -c '...'`), after GH_REPO was exported, unset or set by anything but a
+# plain prefix, after a sourced file or a function definition, with no -R of its own. A literal
+# prefix (GH_REPO=x/y gh ..., GH_REPO=x/y bash -c '...') is used as -R. A user prompt is not read here.
 # Exempt PRs (no author to tell what is next) are not recorded: a PR whose head branch is
 # release/*, backmerge/* or coordinator/* (the coordinator's own branches; an agent that names its
 # branch coordinator/* is exempt too), or whose author is $COORDINATOR_GH_LOGIN. Do NOT set
@@ -71,6 +74,8 @@ def sanitize(text):
     pending = []                        # heredoc delimiters waiting for the next newline
     while i < n:
         c = text[i]
+        if c == "\\" and q != "'" and text[i+1:i+2] == "\n":   # line continuation
+            i += 2; continue
         if q:
             out.append(c)
             if c == "\\" and q == '"' and i + 1 < n:
@@ -117,8 +122,21 @@ def is_sep(t):    # shlex glues adjacent punctuation: "));" and "&&" are one tok
 with_value = {"-t", "--subject", "-b", "--body", "-F", "--body-file", "-A", "--author-email",
               "--match-head-commit"}
 merges = []
+literal_repo = re.compile(r"(([\w.-]+/){1,2}[\w.-]+)?")
+cd_words = ("cd", "pushd", "popd", "chdir", "source", ".")
+def repo_flag(toks, k):
+    """-R / --repo at toks[k], any spelling gh takes: (value, next index), or None."""
+    m = re.match(r"^(?:--repo|-[dmrs]*R)(?:=(.*))?$", toks[k]) or re.match(r"^-[dmrs]*R(.+)$", toks[k])
+    if not m:
+        return None
+    if m.group(1) is not None:
+        return m.group(1), k + 1
+    return (toks[k+1], k + 2) if k + 1 < len(toks) else None
 
-def scan(cmd, depth=0):
+def scan(cmd, depth=0, cdseen=False, base=None):
+    """cdseen: the repo gh would use here is unknown (a cd, a changed GH_REPO) unless it is given
+    explicitly; base: the GH_REPO this shell starts with. Returns cdseen at the end (for eval)."""
+    had_base = base
     cmd = sanitize(cmd)
     try:
         lex = shlex.shlex(cmd, posix=True, punctuation_chars=True)
@@ -127,58 +145,79 @@ def scan(cmd, depth=0):
         toks = list(lex)
     except ValueError:
         toks = cmd.split()
-    i, start, segstart, cdseen, envrepo = 0, True, 0, False, None
+    i, start, segstart, envrepo = 0, True, 0, base
     while i < len(toks):
         t = toks[i]
         if is_sep(t):
-            start = True; i += 1; segstart = i; envrepo = None; continue
+            # a function: its body runs later, maybe in another directory; or a bare GH_REPO=x
+            if "()" in t or (t[-1] == "(" and toks[i+1:i+2] and toks[i+1][0] == ")") or (start and envrepo != base):
+                cdseen, base = True, None
+            start = True; i += 1; segstart = i; envrepo = base; continue
         if start and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", t):   # VAR=value prefix
             if t.startswith("GH_REPO="):
                 envrepo = t.split("=", 1)[1]
+                if not literal_repo.fullmatch(envrepo):              # GH_REPO=$X, GH_REPO=$(...)
+                    cdseen, base, envrepo = True, None, None
             i += 1; continue
-        if start and t in ("cd", "pushd", "popd"):    # later commands run in another directory
+        if start and t in cd_words + ("function",):    # later commands run in another directory
             cdseen = True
+        if "GH_REPO" in t:            # export, declare, unset, env -u, read, ...: not followed
+            cdseen, base, envrepo = True, None, None
         # words after which a new command starts: shell keywords and command prefixes
-        if start and t in ("then", "do", "else", "elif", "if", "while", "until", "{", "!", "time",
-                           "sudo", "command", "exec", "env", "xargs", "nohup", "nice", "timeout"):
+        if start and t in ("then", "do", "else", "elif", "if", "while", "until", "{", "!"):
+            i += 1; segstart = i; continue
+        if start and t in ("time", "sudo", "command", "builtin", "exec", "env", "xargs", "nohup", "nice", "timeout"):
+            if t in ("sudo", "env") and envrepo is not None:     # they can drop the variable
+                cdseen, envrepo = True, None
             i += 1
             while i < len(toks) and not is_sep(toks[i]) and toks[i] != "gh" and \
                     not re.match(r"^(ba|z|da|k)?sh$|^eval$", toks[i]):   # their options and values
+                if (t in ("command", "builtin", "time") and toks[i] in cd_words) or "GH_REPO" in toks[i] or \
+                        (t in ("sudo", "env") and re.match(r"^(-[a-zA-Z]*[CDi]|--chdir|--login|-$)", toks[i])):
+                    cdseen, base, envrepo = True, None, None
                 i += 1
             continue
         # bash -c '...' / sh -c / eval: the string is a command line too
         if start and depth < 3 and re.match(r"^(ba|z|da|k)?sh$", t) and any(re.match(r"^-[a-zA-Z]*c$", x) for x in toks[i+1:i+4]):
             k = next(i + 1 + m for m, x in enumerate(toks[i+1:i+4]) if re.match(r"^-[a-zA-Z]*c$", x))
             if k + 1 < len(toks):
-                scan(toks[k+1], depth + 1)
+                # the outer shell expands "...$(gh pr merge N)...", without the GH_REPO= prefix
+                sure = not envrepo or not re.search(r"\$\(|`", toks[k+1])
+                scan(toks[k+1], depth + 1, cdseen or not sure, envrepo if sure else None)
             i = k + 2; start = False; continue
         if start and depth < 3 and t == "eval" and i + 1 < len(toks):
-            scan(" ".join(toks[i+1:]), depth + 1)
-            return
+            k = i + 1
+            while k < len(toks) and not is_sep(toks[k]):
+                k += 1
+            text = " ".join(toks[i+1:k])
+            sure = not envrepo or not re.search(r"\$\(|`", text)
+            # eval runs in this shell: what it changes lasts (a prefix on it may too)
+            cdseen = scan(text, depth + 1, cdseen or not sure, envrepo if sure else None) or envrepo != base
+            if cdseen:
+                base = None
+            i = k; start = False; continue
         k, grepo = i + 1, envrepo
         while start and t == "gh" and k < len(toks) and toks[k].startswith("-") and not is_sep(toks[k]):
-            if toks[k] in ("-R", "--repo") and k + 1 < len(toks):
-                grepo = toks[k+1]; k += 2
+            f = repo_flag(toks, k)
+            if f:
+                grepo, k = f
             else:
-                if toks[k].startswith("--repo="):
-                    grepo = toks[k].split("=", 1)[1]
                 k += 1
         if start and t == "gh" and toks[k:k+2] == ["pr", "merge"]:
             j, pr, repo, auto = k + 2, None, grepo, False
             while j < len(toks) and not is_sep(toks[j]):
                 a = toks[j]
-                if a in ("-R", "--repo") and j + 1 < len(toks):
-                    repo = toks[j+1]; j += 2; continue
-                if a.startswith("--repo="):
-                    repo = a.split("=", 1)[1]
-                elif a in with_value:
+                f = repo_flag(toks, j)
+                if f:
+                    repo, j = f; continue
+                if a in with_value:
                     j += 2; continue
                 elif a == "--auto":
                     auto = True
                 elif not a.startswith("-") and pr is None:
                     pr = a
                 j += 1
-            merges.append((pr, repo, auto, cdseen and repo is None))
+            merges.append((pr, repo, auto, cdseen and not repo))
             i = j; start = False; continue
         if t == "gh" and depth < 5:      # gh ... pr merge somewhere we did not read as a command
             k = i + 1
@@ -190,9 +229,15 @@ def scan(cmd, depth=0):
         start = False; i += 1
     # $(...) and `...`, also inside double quotes (single-quoted text is literal)
     if depth < 3:
-        plain = re.sub(r"'[^']*'", "''", cmd)
+        plain = re.sub(r"\\.|\"(?:\\.|[^\"\\])*\"|'[^']*'",
+                       lambda q: "''" if q.group(0)[0] == "'" else q.group(0), cmd, flags=re.S)
+        # where in the line they run is not followed: any cd / GH_REPO in it makes the repo unknown
+        if "GH_REPO" in plain:
+            cdseen, had_base = True, None
+        cdseen = cdseen or bool(re.search(r"\b(cd|pushd|popd|chdir|source)\b", plain))
         for m in re.finditer(r"\$\(([^()]*)\)|`([^`]*)`", plain):
-            scan(m.group(1) or m.group(2) or "", depth + 1)
+            scan(m.group(1) or m.group(2) or "", depth + 1, cdseen, had_base)
+    return cdseen
 
 try:
     scan(sys.argv[3])
@@ -204,7 +249,7 @@ for pr, repo, auto, cd in merges:
     m = re.match(r"^#?(\d+)$", pr or "")
     u = re.match(r"^https?://[^/]+/([^/]+/[^/]+)/pull/(\d+)", pr or "")
     if u:
-        repo, num = repo or u.group(1), u.group(2)
+        repo, num = u.group(1), u.group(2)   # gh: the URL wins over -R and GH_REPO
     elif m:
         num = m.group(1)
     else:
@@ -248,7 +293,7 @@ while read -r kind ref extra; do
     AUTO) notes+=" ${ref}: --auto queued the merge (not merged yet), so it was NOT recorded; check it (gh pr view <N> --json state,autoMergeRequest) and send the Next message once it has merged (review-merge.md, step 9)." ;;
     ERROR) notes+=" ${ref}: gh could not confirm the merge, so it was NOT recorded; if it merged, send its Next message anyway." ;;
     UNPARSED) notes+=" A gh pr merge whose PR number could not be read (pass a literal number) was NOT recorded; if it merged, send its Next message anyway." ;;
-    CD) notes+=" ${ref}: the command changed directory first, so the PR was NOT looked up (it could be in another repo); if it merged, send its Next message anyway." ;;
+    CD) notes+=" ${ref}: the command changed directory or GH_REPO first, so the PR was NOT looked up (it could be in another repo); if it merged, send its Next message anyway." ;;
     EXEMPT) ;;  # exempt PR: not recorded, nothing to say
     OPEN) ;;  # the merge did not happen: nothing to say
   esac

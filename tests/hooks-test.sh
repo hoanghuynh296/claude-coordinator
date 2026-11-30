@@ -308,6 +308,47 @@ for mode in jq python3; do
   expect_out "GH_REPO= prefix: -R from it"             "merged a/b#79" "$(mr coord-1 'GH_REPO=a/b gh pr merge 79')"
   expect_out "cd first: not looked up, reminder"       "changed directory" "$(mr coord-1 'cd other && gh pr merge 78')"
   expect_out "cd first but -R given: recorded"         "merged o/r#80" "$(mr coord-1 'cd other && gh pr merge 80 -R o/r')"
+  # a PR whose repo is not certain is never looked up (#20): N is MERGED in both repos, and the
+  # wrong one must not be recorded
+  merged 'o/r#111' 'o/r#112' 'o/r#113' 'x/y#112' 'x/y#113' 'o/r3#113'
+  before="$(pend coord-1)"
+  unsure() { : >"$FAKE_GH_DIR/calls"; expect_out "not looked up: $1" "changed directory or GH_REPO" "$(mr coord-1 "$1")"
+    expect_eq "  no gh call, nothing recorded" "$before" "$(cat "$FAKE_GH_DIR/calls")$(pend coord-1)"; }
+  unsure "cd ../other && bash -c 'gh pr merge 111'"
+  unsure 'cd ../other && eval \"gh pr merge 111\"'
+  unsure 'cd ../other && echo \"$(gh pr merge 111)\"'
+  unsure 'echo \"$(cd ../o; echo $(gh pr merge 111))\"'
+  unsure "echo \\\"don't\\\"; bash -c 'cd ../o; a=\$(gh pr merge 111)'"
+  unsure 'if true; then cd ../other; gh pr merge 111; fi'
+  unsure '{ cd ../other; gh pr merge 111; }'
+  unsure 'true && \\\ncd ../other && gh pr merge 111'
+  unsure 'command cd ../other && gh pr merge 111'
+  unsure 'env -C ../other gh pr merge 111'
+  unsure '. ./env.sh && gh pr merge 111'
+  unsure 'f() { gh pr merge 111; }; cd ../other; f'
+  unsure 'export GH_REPO=x/y; gh pr merge 112'
+  unsure 'export GH_REPO=x/y && gh pr merge 112'
+  unsure "export GH_REPO=x/y && bash -c 'gh pr merge 112'"
+  unsure '(export GH_REPO=x/y); gh pr merge 112'
+  unsure 'GH_REPO=x/y; gh pr merge 112'
+  unsure 'GH_REPO=x/y env -u GH_REPO gh pr merge 112'
+  unsure 'GH_REPO=x/y sudo gh pr merge 112'
+  unsure 'GH_REPO=$(cat r) gh pr merge 112'
+  unsure 'cd ../other && GH_REPO= gh pr merge 112'
+  unsure "GH_REPO=x/y bash -c 'a=\$(gh pr merge 113)'"
+  looked() { # command, the only key it may record
+    expect_out "looked up as $2: $1" "merged $2." "$(mr coord-1 "$1")"
+    expect_eq "  and recorded" "$before$2 " "$(pend coord-1)"
+    bash "$root/plugins/coordinator/scripts/next-clear.sh" coord-1 "$2" "test" >/dev/null 2>&1; }
+  looked "GH_REPO=x/y bash -c 'gh pr merge 113'" 'x/y#113'
+  looked "GH_REPO=x/y bash -c 'cd ../o && gh pr merge 113'" 'x/y#113'
+  looked "GH_REPO=x/y eval 'gh pr merge 113'" 'x/y#113'
+  looked "cd ../other && bash -c 'gh pr merge 113 -R x/y'" 'x/y#113'
+  looked 'export GH_REPO=a/b; gh pr merge 113 -sRx/y' 'x/y#113'
+  looked 'GH_REPO=x/y gh pr merge https://github.com/o/r3/pull/113' 'o/r3#113'
+  looked "bash -c 'cd ../other'; gh pr merge 111" 'o/r#111'
+  looked 'if true; then gh pr merge 111; fi; cd ../other' 'o/r#111'
+  expect_out "then echo gh pr merge: silent"           EMPTY "$(mr coord-1 'if true; then echo gh pr merge 111; fi')"
   for k in o/r#70 a/b#71 o/r#72 o/r#73 o/r#74 o/r#75 o/r#76 a/b#79 o/r#80; do bash "$root/plugins/coordinator/scripts/next-clear.sh" coord-1 "$k" "test" >/dev/null 2>&1; done
   for k in o/r#31 o/r#32; do bash "$root/plugins/coordinator/scripts/next-clear.sh" coord-1 "$k" "test" >/dev/null 2>&1; done
   expect_eq  "false positives recorded nothing"        "o/r#12 o/r#13 o/r2#13 o/r3#14 o/r#7 " "$(pend coord-1)"
@@ -427,6 +468,22 @@ echo "--- CI watch reminder fails open without python3"
 "$root/plugins/coordinator/scripts/register.sh" coord-7 "$tmp/ledger" "$tmp/proj" >/dev/null
 expect_out "no python3: phrase anywhere -> reminder"   'run_in_background' "$(printf '{"session_id":"coord-7","hook_event_name":"UserPromptSubmit","prompt":"x PR ready #3"}' | PATH="$nopy" "$nopy/bash" "$hooks/ci-watch-reminder.sh")"
 expect_out "no python3: other prompt -> silent"        EMPTY "$(printf '{"session_id":"coord-7","hook_event_name":"UserPromptSubmit","prompt":"status?"}' | PATH="$nopy" "$nopy/bash" "$hooks/ci-watch-reminder.sh")"
+echo "--- a crash of a hook's python reader reminds instead of going silent (#20)"
+crash="$tmp/crash"; mkdir -p "$crash"   # python3 that crashes on the two readers only, after a first (wrong) finding
+cat >"$crash/python3" <<CR
+#!/usr/bin/env bash
+case "\$*" in *shlex*) echo "MERGED o/r#12"; exit 1 ;; *cross-session-message*) exit 1 ;; esac
+exec "$(command -v python3)" "\$@"
+CR
+chmod +x "$crash/python3"
+for mode in jq python3; do
+  if [[ $mode == python3 ]]; then export COORDINATOR_NO_JQ=1; fi
+  expect_out "$mode: merge-reminder reader crash: reminder"  "could not be read" "$(PATH="$crash:$PATH" mr coord-7 'gh pr merge 12')"
+  expect_eq  "$mode: merge-reminder reader crash: nothing recorded" "" "$(pend coord-7)"
+  expect_out "$mode: ci-watch reader crash, phrase anywhere -> reminder" 'run_in_background' "$(printf '{"session_id":"coord-7","hook_event_name":"UserPromptSubmit","prompt":"x PR ready #3"}' | PATH="$crash:$PATH" bash "$hooks/ci-watch-reminder.sh")"
+  expect_out "$mode: ci-watch reader crash, other prompt: silent" EMPTY "$(printf '{"session_id":"coord-7","hook_event_name":"UserPromptSubmit","prompt":"status?"}' | PATH="$crash:$PATH" bash "$hooks/ci-watch-reminder.sh")"
+done
+unset COORDINATOR_NO_JQ
 echo "--- CI watch reminder on \"PR ready\" (UserPromptSubmit, inbox tools)"
 "$root/plugins/coordinator/scripts/register.sh" coord-6 "$tmp/ledger" "$tmp/proj" >/dev/null
 up() { python3 -I -c 'import json,sys; print(json.dumps({"session_id":sys.argv[1],"hook_event_name":"UserPromptSubmit","prompt":sys.argv[2]}))' "$1" "$2" | bash "$hooks/ci-watch-reminder.sh"; }
