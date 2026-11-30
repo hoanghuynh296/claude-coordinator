@@ -192,7 +192,7 @@ fi
 step "4/9 template placeholders and plan"
 if [[ $have_clone -eq 0 || -f "$local_dir/TEMPLATE.md" ]]; then
   [[ -n "$values" ]] || fail "TEMPLATE.md present: pass --values with the placeholders listed in it"
-  [[ -n "$plan" ]] || fail "TEMPLATE.md present, the project is not created yet: pass --plan with the approved plan"
+  [[ -n "$plan" || ! -f "$local_dir/TEMPLATE.md" ]] || fail "TEMPLATE.md present, the project is not created yet: pass --plan with the approved plan"
   if [[ $dry -eq 1 ]]; then
     printf '    would fill {{KEY}} placeholders from %s in every tracked file, fail if any remain\n' "$values"
     [[ -n "$plan" ]] && printf '    would copy %s to docs/PLAN.md\n' "$plan"

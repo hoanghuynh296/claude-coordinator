@@ -17,7 +17,7 @@
 # without a letter or digit (rules, fences, bare bullets) do not fill it.
 set -euo pipefail
 
-usage() { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 [[ $# -eq 1 && "$1" != -h && "$1" != --help ]] || usage
 [[ -f "$1" ]] || { printf 'plan file not found: %s\n' "$1" >&2; exit 1; }
 command -v python3 >/dev/null 2>&1 || { echo "plan-check.sh needs python3" >&2; exit 1; }
