@@ -129,7 +129,7 @@ After a release, clear the unit's verification debt items that the release cover
   next safe point (commit, push), writes a full handover (done, left in order, decisions,
   commands to re-run, traps) and reports "blocked: rotate". No new step.
 - Then a fresh session with the same name starts from that note. It is never started by the
-  session it replaces: the coordinator starts it and detaches it (`references/sessions.md`). The old
+  session it replaces: the coordinator starts it and detaches it if nested (`references/sessions.md`). The old
   session is renamed "<name> (old)" or archived before the new one takes the name. Archive the old session;
   never message it again.
 - `per-issue` sessions write no handover file: at soft they just finish the issue; at hard

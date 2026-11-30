@@ -81,12 +81,18 @@ done
 # the coordinator by name, the app setting auto_archive_on_pr_close is checked at registration,
 # and the coordinator archives a per-issue agent's session after merging its PR.
 has() { tr '\n' ' ' <"$skill/$1" | tr -s ' ' | grep -q -- "$2"; }
-for f in SKILL.md references/sessions.md references/procedures/milestone-start.md \
-         references/procedures/handover.md references/procedures/coordinator-register.md \
-         references/templates/unit-brief.md; do
+# The rule lives in sessions.md (nested = get_session shows parentSessionId, no detached: true);
+# the brief names the call because it is pasted into briefs; the others link to sessions.md.
+for f in references/sessions.md references/templates/unit-brief.md; do
   has "$f" 'detach_session' && ok "$f says to detach sessions to the top level" \
     || bad "$f does not name detach_session"
 done
+for f in references/sessions.md references/templates/unit-brief.md; do
+  has "$f" 'parentSessionId' && has "$f" 'detached: true' && ok "$f says how to tell a nested session" \
+    || bad "$f does not say how to tell a nested session (parentSessionId, detached: true)"
+done
+has references/templates/unit-brief.md 'zsh' && has references/templates/unit-brief.md 'bash 3.2' \
+  && ok "unit-brief.md has the macOS shell notes" || bad "unit-brief.md lacks the macOS shell notes (zsh, bash 3.2)"
 for f in SKILL.md references/workflow.md references/roles.md references/templates/PROFILE.md \
          references/templates/unit-brief.md references/templates/platform-brief.md \
          references/templates/qa-brief.md ../../agents/oneoff-builder.md; do

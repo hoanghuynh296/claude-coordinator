@@ -139,7 +139,7 @@ for an agent what that agent's permissions denied: take it to the owner.
 
 ## Sessions and messages (summary; rules in `references/sessions.md`)
 
-- Every session is a top-level peer in its own worktree; the starter detaches it; a replacement
+- Every session is a top-level peer in its own worktree; the starter detaches it if nested; a replacement
   is never started by the session it replaces; names are unique ("<name> (old)" first).
 - The coordinator archives a `per-issue` agent after its merge (archive procedure there, the
   call alone in its own message);
