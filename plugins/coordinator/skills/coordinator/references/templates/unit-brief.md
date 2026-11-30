@@ -16,7 +16,10 @@ yourself (`mcp__ccd_session_mgmt__detach_session` with `self`), or ask the owner
 out. <Run as a subagent (the fallback when sessions cannot be started): skip
 the detach and the report messages; your final answer is the report.>
 You work in `<path>` <(your own worktree; never another agent's)>. Integration branch:
-`<branch>`. You never push to `<release branch>`.
+`<branch>`. You never push to `<release branch>`. Worktree disk rules: <the group's worktree
+standard, if any>. Draft screenshots and scratch
+files go outside the worktree (session scratchpad, or the ledger when kept): an untracked file
+stops it being pruned.
 
 You own: `<repo or dirs>`. You do not change files outside that. Need a change elsewhere?
 Report "blocked: need <change> from <unit>".

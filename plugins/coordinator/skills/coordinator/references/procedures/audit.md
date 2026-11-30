@@ -55,7 +55,8 @@ working day, before every handover, and whenever the ledger feels wrong.
     and list again, so no live session is missing) as JSON to a scratch file, then
     `bash "<plugin>/scripts/prune-worktrees.sh" <each unit repo> --sessions <file> --apply`
     (a group coordinator: over the group's root folder). It removes only finished worktrees:
-    unchanged for 6 hours, clean, pushed, no live session in it or on its branch, and no open
+    unchanged for 6 hours (`.git`, `node_modules`, `.venv`, `.next` do not count, unless a `.venv` or
+    `.next` holds a nested `.git`; a preview that must stay needs `git worktree lock`), clean, pushed, no live session in it or on its branch, and no open
     PR for its branch (`gh`; a failed lookup keeps it). Report the space freed;
     a `KEEP` that is a finished session's unpushed or dirty work goes to its unit (an issue or a
     message), a `STRAY` folder to the owner. Generated files a unit's tools write into a
