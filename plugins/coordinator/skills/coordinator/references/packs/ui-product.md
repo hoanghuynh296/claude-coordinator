@@ -34,7 +34,7 @@ coordination around it.
   `_draft` route) with typed mock fixtures, every state switchable, then sends the owner the
   screenshots with `SendUserFile` (three per screen: `<screen>-desktop.png`,
   `<screen>-ipad.png`, `<screen>-iphone.png`, plus key states; saved outside the worktree: untracked shots stop it
-  being pruned, `handbook/standards/worktrees.md`) and reports to the coordinator
+  being pruned; the group's worktree standard, if any) and reports to the coordinator
   by message. The FIRST line starts with `Draft ready:` (issue number), then the draft URL,
   the screenshot files per screen, what is mocked, and `Context: <k tokens>`. Then it waits,
   like after "PR ready". A draft PR, if one is opened, is never merged as it is.
