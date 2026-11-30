@@ -5,8 +5,8 @@ The lifecycle below is the same for every project. Where a step says "per the pr
 
 ## 1. Start
 
-**New project** (procedure `kickoff.md`): interview the owner in one message, draft the plan
-and the profile, stop for approval, then create the ledger and whatever the profile needs
+**New project** (procedure `kickoff.md`): hear the owner's idea, have a subagent challenge
+it, ask with cards, draft the plan and the profile, stop for approval, then create the ledger and whatever the profile needs
 (repos, branches, labels, guards). Nothing is created before the owner approves.
 
 **Existing project** (procedure `adopt.md`): read what is there (repos, branches, CI, open

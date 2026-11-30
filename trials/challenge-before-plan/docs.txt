@@ -1,0 +1,2 @@
+plugins/coordinator/skills/coordinator/references/procedures/kickoff.md
+plugins/coordinator/skills/coordinator/references/procedures/adopt.md
