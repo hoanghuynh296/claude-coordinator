@@ -26,10 +26,10 @@ out="$(guards --tools "browser semi-design")"
 check "computer-use denied"           "'mcp__computer-use' in s['permissions']['deny']"
 check "Artifact tool denied"          "'Artifact' in s['permissions']['deny']"
 check "kept browser not denied"       "'mcp__Claude_Browser' not in s['permissions']['deny']"
-check "cloudflare skill off"          "s['skillOverrides']['cloudflare:wrangler'] == 'off'"
+check "cloudflare plugin off"         "s['enabledPlugins'] == {'cloudflare@synced': False}"
+check "no override on plugin skills"  "not [k for k in s['skillOverrides'] if k.startswith('cloudflare:')]"
 check "office skill off"              "s['skillOverrides']['anthropic-skills:docx'] == 'off'"
 check "kept browser skill on"         "'anthropic-skills:built-in-browser' not in s['skillOverrides']"
-check "kept semi-design not disabled" "'enabledPlugins' not in s"
 check "connectors off"                "s['disableClaudeAiConnectors'] is True"
 
 echo "--- re-run is idempotent"
@@ -45,7 +45,7 @@ lockhas() {
       "$lock" "$2" 2>/dev/null; then ok "$1"; else bad "$1"; fi
 }
 lockhas "lock lists the deny rule it added"   "'mcp__computer-use' in l['deny']"
-lockhas "lock lists the skill it turned off"  "'cloudflare:wrangler' in l['skillOverrides']"
+lockhas "lock lists the skill it turned off"  "'dataviz' in l['skillOverrides']"
 lockhas "lock lists the setting it set"       "l['settings'] == ['disableClaudeAiConnectors']"
 
 echo "--- existing settings are merged, never overwritten"
@@ -56,13 +56,13 @@ cat > "$cfg" <<'JSON'
   "model": "opus",
   "hooks": {"Stop": []},
   "permissions": {"allow": ["Bash(npm test)"], "deny": ["Bash(rm -rf *)", "mcp__Claude_Browser"]},
-  "skillOverrides": {"my-skill": "name-only", "cloudflare:wrangler": "name-only", "anthropic-skills:docx": "off"},
+  "skillOverrides": {"my-skill": "name-only", "dataviz": "name-only", "anthropic-skills:docx": "off"},
   "enabledPlugins": {"foo@bar": true},
   "disableClaudeAiConnectors": true
 }
 JSON
 out="$(guards --tools "semi-design")"
-[[ "$out" == *"warning: skillOverrides 'cloudflare:wrangler' is 'name-only'"* ]] && ok "different value warns" || bad "no warning: $out"
+[[ "$out" == *"warning: skillOverrides 'dataviz' is 'name-only'"* ]] && ok "different value warns" || bad "no warning: $out"
 [[ "$out" == *"lean-tools.lock.json is missing"*"deny 'mcp__Claude_Browser'"*"skillOverrides 'anthropic-skills:docx'"*"settings 'disableClaudeAiConnectors'"*"--adopt-existing"* ]] \
   && ok "missing lock: warning names the exact catalog entries and --adopt-existing" || bad "missing-lock warning: $out"
 [[ "$out" != *"'my-skill'"* && "$out" != *"'Bash(rm -rf *)'"* ]] && ok "missing-lock warning skips non-catalog entries" || bad "warning names user-only entries: $out"
@@ -72,12 +72,12 @@ check "allow rules kept"              "s['permissions']['allow'] == ['Bash(npm t
 check "own deny rule kept first"      "s['permissions']['deny'][0] == 'Bash(rm -rf *)'"
 check "no duplicate deny rules"       "len(s['permissions']['deny']) == len(set(s['permissions']['deny']))"
 check "own skill override kept"       "s['skillOverrides']['my-skill'] == 'name-only'"
-check "user's name-only not overwritten" "s['skillOverrides']['cloudflare:wrangler'] == 'name-only'"
-check "own plugin kept"               "s['enabledPlugins'] == {'foo@bar': True}"
+check "user's name-only not overwritten" "s['skillOverrides']['dataviz'] == 'name-only'"
+check "own plugin kept"               "s['enabledPlugins'] == {'foo@bar': True, 'cloudflare@synced': False}"
 grep -q 'Dự án mẫu' "$cfg" && ok "UTF-8 written as is" || bad "non-ASCII escaped"
 [[ "$(tail -c 1 "$cfg" | od -An -c | tr -d ' ')" == '\n' ]] && ok "trailing newline" || bad "no trailing newline"
 lockhas "user's identical entries not in lock" "'mcp__Claude_Browser' not in l['deny'] and 'anthropic-skills:docx' not in l['skillOverrides'] and 'settings' not in l"
-lockhas "user's different value not in lock"   "'cloudflare:wrangler' not in l['skillOverrides']"
+lockhas "user's different value not in lock"   "'dataviz' not in l['skillOverrides']"
 cp "$cfg" "$w/merged.json"; cp "$lock" "$w/merged.lock"
 guards --tools "semi-design" >/dev/null
 cmp -s "$cfg" "$w/merged.json" && cmp -s "$lock" "$w/merged.lock" && ok "merged files stable on re-run" || bad "merged files changed on re-run"
@@ -88,8 +88,9 @@ check "kit's cloudflare deny removed" "'mcp__plugin_cloudflare_cloudflare' not i
 check "user's browser deny survives"  "'mcp__Claude_Browser' in s['permissions']['deny']"
 check "user's docx off survives"      "s['skillOverrides']['anthropic-skills:docx'] == 'off'"
 check "user's connectors setting survives" "s['disableClaudeAiConnectors'] is True"
-check "user's name-only survives"     "s['skillOverrides']['cloudflare:wrangler'] == 'name-only'"
-check "kit's skill of a kept group removed" "'cloudflare:k2' not in s['skillOverrides']"
+check "user's name-only survives"     "s['skillOverrides']['dataviz'] == 'name-only'"
+check "kit's plugin entry of a kept group removed" "s['enabledPlugins'] == {'foo@bar': True}"
+check "kit's skill of a kept group removed" "'anthropic-skills:pptx' not in s['skillOverrides']"
 check "own rule still there"          "'Bash(rm -rf *)' in s['permissions']['deny']"
 lockhas "lock drops what was removed"  "'mcp__plugin_cloudflare_cloudflare' not in l['deny']"
 guards --tools none >/dev/null
@@ -111,16 +112,25 @@ rm -f "$lock"
 cat > "$cfg" <<'JSON'
 {
   "permissions": {"deny": ["Bash(rm -rf *)", "mcp__plugin_cloudflare_cloudflare"]},
-  "skillOverrides": {"cloudflare:wrangler": "off", "my-skill": "off"}
+  "skillOverrides": {"dataviz": "off", "my-skill": "off"}
 }
 JSON
 out="$(guards --tools none --adopt-existing)"
 [[ "$out" != *"is missing"* ]] && ok "adopt: no missing-lock warning" || bad "adopt still warns: $out"
 lockhas "adopt: exact deny entry now owned"  "'mcp__plugin_cloudflare_cloudflare' in l['deny'] and 'Bash(rm -rf *)' not in l['deny']"
-lockhas "adopt: exact skill entry now owned" "'cloudflare:wrangler' in l['skillOverrides'] and 'my-skill' not in l['skillOverrides']"
-guards --tools "cloudflare" >/dev/null
-check "adopt: keeping the group removes the adopted entries" "'mcp__plugin_cloudflare_cloudflare' not in s['permissions']['deny'] and 'cloudflare:wrangler' not in s['skillOverrides']"
+lockhas "adopt: exact skill entry now owned" "'dataviz' in l['skillOverrides'] and 'my-skill' not in l['skillOverrides']"
+guards --tools "cloudflare artifacts" >/dev/null
+check "adopt: keeping the group removes the adopted entries" "'mcp__plugin_cloudflare_cloudflare' not in s['permissions']['deny'] and 'dataviz' not in s['skillOverrides']"
 check "adopt: user's own entries survive" "s['permissions']['deny'][0] == 'Bash(rm -rf *)' and s['skillOverrides']['my-skill'] == 'off'"
+
+echo "--- an entry the catalog no longer holds (#91) goes when the lock owns it, stays when it does not"
+python3 -I -c 'import json,sys
+c,l=sys.argv[1:]; s=json.load(open(c)); k=json.load(open(l))
+s["skillOverrides"].update({"cloudflare:wrangler":"off","cloudflare:k2":"off"}); k.setdefault("skillOverrides",[]).append("cloudflare:wrangler")
+json.dump(s,open(c,"w")); json.dump(k,open(l,"w"))' "$cfg" "$lock"
+guards --tools "cloudflare artifacts" >/dev/null
+check "dropped catalog entry: owned removed, user's kept" "'cloudflare:wrangler' not in s['skillOverrides'] and s['skillOverrides']['cloudflare:k2'] == 'off'"
+lockhas "dropped catalog entry: gone from the lock" "'cloudflare:wrangler' not in l['skillOverrides']"
 if bash "$scripts/install-guards.sh" --adopt-existing "$w/repo" >/dev/null 2>&1; then bad "--adopt-existing without --tools accepted"; else ok "--adopt-existing needs --tools"; fi
 
 echo "--- the lock is written first; a failed write leaves both files as they were"

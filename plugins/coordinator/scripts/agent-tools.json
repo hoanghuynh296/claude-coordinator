@@ -27,17 +27,7 @@
     "cloudflare": {
       "why": "Cloudflare plugin (its MCP server and skills); only a unit that deploys to Cloudflare keeps it.",
       "deny": ["mcp__plugin_cloudflare_cloudflare"],
-      "skillsOff": [
-        "cloudflare:agents-sdk", "cloudflare:basin", "cloudflare:cf-cli", "cloudflare:cloudflare",
-        "cloudflare:cloudflare-app-bootstrap", "cloudflare:cloudflare-email-service",
-        "cloudflare:cloudflare-one", "cloudflare:cloudflare-one-migrations",
-        "cloudflare:durable-objects", "cloudflare:frameworks-on-cloudflare",
-        "cloudflare:gateway-workers", "cloudflare:k2", "cloudflare:nextjs-on-cloudflare",
-        "cloudflare:sandbox-migrate-to-next", "cloudflare:sandbox-next",
-        "cloudflare:sandbox-stable", "cloudflare:turnstile-spin", "cloudflare:web-perf",
-        "cloudflare:workers-best-practices", "cloudflare:workers-development",
-        "cloudflare:workers-profiling", "cloudflare:wrangler"
-      ]
+      "pluginsOff": ["cloudflare@synced"]
     },
     "office": {
       "why": "Word, PowerPoint, Excel, PDF and Google Workspace skills; agents write code and Markdown.",

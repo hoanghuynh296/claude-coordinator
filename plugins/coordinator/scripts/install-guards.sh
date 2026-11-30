@@ -125,7 +125,7 @@ HOOK
     elif out="$(python3 -I "$(dirname "$src")/lean-tools.py" ${adopt[@]+"${adopt[@]}"} "$(dirname "$src")/agent-tools.json" \
                 "$top/.claude/settings.json" "$tools")"; then
       echo "    agent tools ($out): $top/.claude/settings.json keeps: $tools"
-      [[ "$out" == written ]] && echo "    commit .claude/settings.json and .claude/lean-tools.lock.json through a PR so new worktrees get them"
+      [[ "$out" == written ]] && echo "    commit .claude/settings.json and .claude/lean-tools.lock.json through a PR; desktop worktree sessions read them from the main checkout, so fast-forward it after the merge"
     else
       echo "    FAILED: agent tool settings not written" >&2; rc=1
     fi
