@@ -45,11 +45,13 @@ does. Any other issue skips this section.
   enough to read in two minutes: invariants, split, way back, tests.
 - Split: one issue is one PR, so each PR of the split is its own issue, created now. The first
   holds the spec for all of them; the others say `Spec: #<first issue>` and need no second
-  approval. Order: contract or migration first, then logic, then UI. Plan each PR at
-  or under 400 hand-written lines (the profile's own size limit and exclusions, if it has others).
+  approval. Order: contract or migration first, then logic, then UI. Plan each PR
+  at or under 400 hand-written lines (the profile's own size limit and exclusions, if it has
+  others).
 - After step 5, before you reply: have the Reviewer approve it (`milestone-start.md` step 2,
   "Specs"). However the issue is handed out (a start, a pending start, a builder, `Next: #<m>`),
-  it goes out only with the comment `Spec approved: <date>`. Do it now, so that no agent waits.
+  it goes out only with the comment `Spec approved: <date>` on the issue that holds the spec.
+  Do it now, so that no agent waits.
 - Changing an approved spec's invariants, split, way back or tests ends the approval: the
   Reviewer reads the change first. An agent that finds the spec wrong, or that its work touches
   a risk area nobody saw, reports `decision needed`; you fix or write the spec.

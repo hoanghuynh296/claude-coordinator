@@ -503,7 +503,7 @@ has references/procedures/ticket.md '## Spec for a risk area Only for an issue t
 python3 -I - "$skill/references/procedures/milestone-start.md" <<'PY' && ok "milestone-start: specs approved before the staffing step" || bad "milestone-start lacks the spec approval before staffing"
 import sys
 t = " ".join(open(sys.argv[1], encoding="utf-8").read().split())
-a, b = t.index("**Specs.** For each issue with a Spec section, before anyone is started on it"), t.index("4. **Staff it now")
+a, b = t.index("**Specs.** For each issue with a Spec section, before anyone is started on it ("), t.index("4. **Staff it now")
 for x in ('"spec review"', "`Spec approved: <date>`", "`CHANGES REQUIRED`", "`BLOCK`", '"Pending starts"', "does not replace the Reviewer on the PR"):
     assert a < t.index(x, a) < b, x
 PY
