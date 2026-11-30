@@ -345,7 +345,8 @@ def one_date(text):  # the one YYYY-MM-DD in the text, else None
 # "Reviews due": released large groups to look at again.
 def check_reviews(roadmap):
     names = {"group": [r"\bgroup\b"], "why": [r"\bwhy\b|\breason\b"], "measure": [r"\bmeasure[sd]?\b"],
-             "review date": [r"\bdue\b|\breview(\s+(date|by|on|at))?$", r"\bdate\b", r"\breview\b"]}
+             "review date": [r"\bdue\b", r"\breview\s+(date|by|on|at)$", r"^(next\s+)?review$",
+                             r"\bdate\b", r"\breview\b"]}
     fields = list(names)
     default = {f: n for n, f in enumerate(fields)}
     today = datetime.date.today()
@@ -381,7 +382,7 @@ def check_reviews(roadmap):
 
 # "Verification debt": a row that only waits on an agent must not age unseen.
 def check_debt(roadmap):
-    names = {"waits on": [r"\bwait(s|ing)?\s+(on|for)\b"], "since": [r"\bsince\b"],
+    names = {"waits on": [r"\bwait(s|ing)?[\s_-]+(on|for)\b"], "since": [r"\bsince\b"],
              "unit": [r"\bunit\b"], "what": [r"\bwhat\b|\bclaim\b"]}
     max_days, today, cols = 14, datetime.date.today(), columns([], names)
     for i, kind, cells in table_rows(roadmap, "verification debt"):

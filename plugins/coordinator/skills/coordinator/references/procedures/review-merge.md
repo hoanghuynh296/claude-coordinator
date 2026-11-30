@@ -69,7 +69,8 @@ Review and merge the named pull request. Read the unit's row and the
    "Draft ready" report is not a PR: no CI watch; the owner approves, then you send
    `Next: build #<n> (same session)`. Done → say
    what you checked. Not done → the merge is allowed only if the profile defers that check to
-   release time; then add a row to "Verification debt" in `ROADMAP.md`.
+   release time; then add a row to "Verification debt" in `ROADMAP.md`, with
+   its Unit, Since (today) and Waits on.
 6. **Merge** only when CI is green on the reported head (step 2) and the review passed
    (steps 3 to 5), in one call:
    `bash "<plugin>/scripts/merge-pr.sh" <owner/repo> <n> <head sha> --session <session> --ledger <ledger> [--next "<text>"] [--per-issue "<author session name>" --repo-dir <local clone>]`

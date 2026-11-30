@@ -15,7 +15,7 @@ is for each unit, who performs it, and which checks come first.
 3. **Verification debt.** Go through the unit's rows in "Verification debt" in `ROADMAP.md`.
    Run each check that can be run now (manual browser pass, a run on the real stack, QA's
    verdict per exit criterion when QA is on). Failures → fix issues, stop. What still cannot
-   be verified stays on the list and goes into the release notes as `UNVERIFIED`.
+   be verified stays on the list, its row with Unit, Since and Waits on, and goes into the release notes as `UNVERIFIED`.
 4. **Release notes per group** (one message, or the release PR body; one section per group
    in the release): what changed in plain words; what apps must do (migration, new config;
    "nothing" for a small group); what was verified and how; what is still `UNVERIFIED` and

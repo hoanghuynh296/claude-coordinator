@@ -307,6 +307,14 @@ done <<L
 | Review notes | Date | Group | Why | Measure |=| to read | $past | web | faster | none |
 | Group | Why | Due diligence | Measure | Review date |=| web | faster | yes | none | $past |
 | Reason for review | Group | Measure | Date |=| asked | web | none | $past |
+| Group | Why | Measure | Last review | Due |=| web | faster | none | $future | $past |
+| Group | Last review date | Why | Measure | Due |=| web | $future | faster | none | $past |
+| Group | Review | Why | Measure | Due date |=| web | $future | faster | none | $past |
+| Review | Why | Measure | Due | Group |=| went well | faster | none | $past | web |
+| Group | Why | Measure | Post-release review | Due |=| web | faster | none | yes | $past |
+| Group | Why | Measure | Post-release review | Date |=| web | faster | none | yes | $past |
+| Group | Why | Date | Review | Measure |=| web | faster | $future | $past | none |
+| Review | Date | Group | Why | Measure |=| $past | $future | web | faster | none |
 L
 section c20 "| Due | Group | Why | Measure |" "| $future | web | faster | none |" "## Reviews due" "| web | faster | none | $past |"
 expect_lint "reviews: a new heading reads its rows by position again" ok "$w/c20" "review of 'web' was due $past"
@@ -365,6 +373,10 @@ done
 debt d6 "| Waiting for | Since | Unit | Claim |" "| agent | $old15 | api | token refresh |" "" "### Deploy-only" "" "| What | Where | Verified by |" "|---|---|---|" "| agent | 2020-01-01 | agent |"
 expect_lint "debt: columns by name, any order" ok "$w/d6" "debt 'token refresh' of api waits"
 expect_lint "debt: an old-form table next to it is not checked" ok "$w/d6" "2 warning(s)"
+for h in Waits-on "Waiting on" "Wait for" waits_on "**Waits on**"; do
+  debt d61 "| What | Since | $h |" "| a | $old15 | agent |"
+  expect_lint "debt: a column named '$h'" ok "$w/d61" "waits on an agent since $old15"
+done
 # the old three-column form, and half-upgraded tables: not checked
 debt d7 "| What | Where | Verified by |" "| login, agent since 2020-01-01 | #12 | agent |" "| b | | soon |"
 expect_lint "debt: the old three-column form is unchanged" ok "$w/d7" "0 error(s), 1 warning(s)"
