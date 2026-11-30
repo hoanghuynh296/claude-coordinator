@@ -3,8 +3,8 @@
 # section and a non-empty "Rejected options" section. Used by bootstrap.sh and init-ledger.sh
 # before they create anything. Read-only, no network.
 #
-# It checks only that the two sections exist and hold some text. It does not judge whether the
-# objections are good: that is the owner's approval.
+# It checks only that the two sections exist and hold some text, not their quality: that is the
+# owner's approval.
 #
 # Usage: plan-check.sh <PLAN.md>
 #   exit 0  both sections are there (prints one line)
