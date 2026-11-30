@@ -19,7 +19,13 @@ Review and merge the named pull request. Read the unit's row and the
    moved: wait for the agent's next report), `timeout`, `no-checks` or `error`. Then go on
    with steps 3 to 5 in parallel; do not wait for CI to review. Already green in step 1's
    `statusCheckRollup` for the reported head → no watch needed.
-   - `red` → one message to the agent: the failing checks and the link (skip it if Auto-fix
+   - A proven infra failure (only a post step failed, or cancelled after every step) is rerun
+     once by the watch itself, for a `pull_request` run on the reported head; otherwise it ends
+     `red: <checks> [infra, not rerun: <why>]`: decide yourself whether to rerun. For one
+     workflow run (an evidence build started by `workflow_dispatch`) use
+     `ci-watch.sh <owner/repo> --run <run-id>`; it never reruns.
+   - `red: no check passed` (every check skipped) → decide by hand; no message to the agent.
+   - Any other `red` → one message to the agent: the failing checks and the link (skip it if Auto-fix
      already woke the agent on this failure). It fixes, reports "PR ready" again; start a new
      watch for the new head.
    - `timeout` or `no-checks` → check the runner (`gh run list --repo <repo> --limit 5`);
@@ -28,7 +34,8 @@ Review and merge the named pull request. Read the unit's row and the
    part from the agent's evidence, CI from the watch's `green` (or the check runs) for the
    reported head, never from the report alone. Look at the evidence yourself (or run the
    command in a scratch worktree, never in the agent's checkout). A gate the CI does not cover
-   and nobody ran is not green.
+   and nobody ran is not green. A skipped test is not a passing one: look at the test count
+   in the run, not only the check colour.
 3. **Scope.** The diff stays inside the unit's ownership and the issue's scope. Otherwise
    send it back.
 4. **Reviewer.** Mandatory when the diff touches a risk area or exceeds the size limit in the
