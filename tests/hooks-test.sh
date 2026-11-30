@@ -288,43 +288,112 @@ for mode in jq python3; do
   expect_out "quoted heredoc + <<- tabs: silent"       EMPTY "$(mr coord-1 'cat <<-\"EOF\"\n\tgh pr merge 12\n\tEOF')"
   expect_out "double-quoted string: silent"            EMPTY "$(mr coord-1 'git commit -m \"docs: gh pr merge 12\"')"
   expect_out "comment line: silent"                    EMPTY "$(mr coord-1 'ls # then gh pr merge 12\n# gh pr merge 13')"
-  expect_out "heredoc then a real merge: recorded"     "merged o/r#31" "$(mr coord-1 'cat <<EOF\ngh pr merge 12\nEOF\ngh pr merge 31')"
-  expect_out "bash -c merge: recorded"                 "merged o/r#32" "$(mr coord-1 'bash -c \"gh pr merge 32 --squash\"')"
+  expect_out "heredoc then a real merge: reminder only" "NOT looked up" "$(mr coord-1 'cat <<EOF\ngh pr merge 12\nEOF\ngh pr merge 31')"
+  expect_out "bash -c merge: reminder only" "NOT looked up" "$(mr coord-1 'bash -c \"gh pr merge 32 --squash\"')"
   merged 'o/r#70' 'a/b#71' 'o/r#72' 'o/r#73' 'o/r#74' 'o/r#75' 'o/r#76'
-  expect_out "bash -lc: recorded"                      "merged o/r#70" "$(mr coord-1 'bash -lc \"gh pr merge 70\"')"
-  expect_out "gh -R x pr merge: recorded"              "merged a/b#71" "$(mr coord-1 'gh -R a/b pr merge 71 --squash')"
-  expect_out "sudo -u me gh pr merge: recorded"        "merged o/r#72" "$(mr coord-1 'sudo -u me gh pr merge 72')"
-  expect_out "echo \"\$(gh pr merge N)\": recorded"     "merged o/r#73" "$(mr coord-1 'echo \"$(gh pr merge 73)\"')"
-  expect_out "backticks: recorded"                     "merged o/r#74" "$(mr coord-1 'echo `gh pr merge 74`')"
-  expect_out "\$((1<<2)) is not a heredoc: recorded"   "merged o/r#75" "$(mr coord-1 'echo $((1<<2)); gh pr merge 75')"
-  expect_out "unreadable merge inside \$(): reminder"  "could not be read" "$(mr coord-1 'x=$(gh pr merge $P)')"
+  expect_out "bash -lc: reminder only" "NOT looked up" "$(mr coord-1 'bash -lc \"gh pr merge 70\"')"
+  expect_out "gh -R x pr merge: reminder only" "NOT looked up" "$(mr coord-1 'gh -R a/b pr merge 71 --squash')"
+  expect_out "sudo -u me gh pr merge: reminder only" "NOT looked up" "$(mr coord-1 'sudo -u me gh pr merge 72')"
+  expect_out "echo \"\$(gh pr merge N)\": reminder only" "NOT looked up" "$(mr coord-1 'echo \"$(gh pr merge 73)\"')"
+  expect_out "backticks: reminder only" "NOT looked up" "$(mr coord-1 'echo `gh pr merge 74`')"
+  expect_out "\$((1<<2)) is not a heredoc: reminder only" "NOT looked up" "$(mr coord-1 'echo $((1<<2)); gh pr merge 75')"
+  expect_out "unreadable merge inside \$(): reminder"  "NOT looked up" "$(mr coord-1 'x=$(gh pr merge $P)')"
   expect_out "quoted <<'EOF' heredoc: silent"          EMPTY "$(mr coord-1 'cat <<\x27EOF\x27\ngh pr merge 12\nEOF')"
   expect_out "non-zero exit but MERGED: recorded"      "merged o/r#76" "$(printf '{"session_id":"coord-1","cwd":"%s","tool_name":"Bash","tool_input":{"command":"gh pr merge 76 && git pull"},"tool_response":{"exit_code":1}}' "$tmp" | bash "$hooks/merge-reminder.sh")"
   expect_out "non-zero exit, PR still OPEN: silent"    EMPTY "$(printf '{"session_id":"coord-1","cwd":"%s","tool_name":"Bash","tool_input":{"command":"gh pr merge 16"},"tool_response":{"exit_code":1}}' "$tmp" | bash "$hooks/merge-reminder.sh")"
   fx() { printf '{"session_id":"coord-1","cwd":"%s","tool_name":"Bash","tool_input":{"command":"%s"},"tool_response":{"exit_code":1}}' "$tmp" "$1" | bash "$hooks/merge-reminder.sh"; }
   expect_out "exit 1, gh cannot confirm: reminder"     "could not confirm" "$(fx 'gh pr merge 99 && git pull')"
-  expect_out "exit 1, unreadable PR: reminder"         "could not be read" "$(fx 'bash -lc \"gh pr merge $P\"')"
+  expect_out "exit 1, unreadable PR: reminder"         "NOT looked up" "$(fx 'bash -lc \"gh pr merge $P\"')"
   merged 'o/r#78' 'a/b#79' 'o/r#80'
   expect_out "GH_REPO= prefix: -R from it"             "merged a/b#79" "$(mr coord-1 'GH_REPO=a/b gh pr merge 79')"
-  expect_out "cd first: not looked up, reminder"       "changed directory" "$(mr coord-1 'cd other && gh pr merge 78')"
+  expect_out "cd first: not looked up, reminder"       "NOT looked up" "$(mr coord-1 'cd other && gh pr merge 78')"
   expect_out "cd first but -R given: recorded"         "merged o/r#80" "$(mr coord-1 'cd other && gh pr merge 80 -R o/r')"
-  for k in o/r#70 a/b#71 o/r#72 o/r#73 o/r#74 o/r#75 o/r#76 a/b#79 o/r#80; do bash "$root/plugins/coordinator/scripts/next-clear.sh" coord-1 "$k" "test" >/dev/null 2>&1; done
-  for k in o/r#31 o/r#32; do bash "$root/plugins/coordinator/scripts/next-clear.sh" coord-1 "$k" "test" >/dev/null 2>&1; done
+  # only the allow-list is looked up (#20): N is MERGED in every repo, and the wrong one must not be recorded
+  merged 'o/r#111' 'x/y#111' 'o/r#2' 'o/r3#111' 'o/r#112'
+  for k in a/b#79 o/r#80 o/r#76; do bash "$root/plugins/coordinator/scripts/next-clear.sh" coord-1 "$k" "test" >/dev/null 2>&1; done
+  before="$(pend coord-1)"
+  mj() { python3 -I -c 'import json,sys; print(json.dumps({"session_id":"coord-1","cwd":sys.argv[1],"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":sys.argv[2]},"tool_response":{}}))' "$tmp" "$1" | bash "$hooks/merge-reminder.sh"; }
+  unsure() { local c; for c in "$@"; do : >"$FAKE_GH_DIR/calls"; expect_out "reminder only: $c" "NOT looked up" "$(mj "$c")"
+    expect_eq "  no gh call, nothing recorded" "$before" "$(cat "$FAKE_GH_DIR/calls")$(pend coord-1)"; done; }
+  quiet() { local c; for c in "$@"; do : >"$FAKE_GH_DIR/calls"; expect_eq "silent: $c" "" "$(mj "$c")$(cat "$FAKE_GH_DIR/calls")"; done; }
+  looked() { # key commands...: each records exactly the key
+    local c k="$1"; shift
+    for c in "$@"; do expect_out "looked up as $k: $c" "merged $k." "$(mj "$c")"; expect_eq "  only that is recorded" "$before$k " "$(pend coord-1)"
+      bash "$root/plugins/coordinator/scripts/next-clear.sh" coord-1 "$k" "test" >/dev/null 2>&1; done; }
+  # issue #20's cases, and a cd in any nesting
+  unsure "cd ../other && bash -c 'gh pr merge 111'" "GH_REPO=x/y bash -c 'gh pr merge 111'" \
+    'export GH_REPO=x/y; gh pr merge 111' 'export GH_REPO=x/y && gh pr merge 111' \
+    'cd ../other && eval "gh pr merge 111"' 'echo "$(cd ../o; echo $(gh pr merge 111))"' 'if true; then cd ../o; gh pr merge 111; fi' \
+    '{ cd ../o; gh pr merge 111; }' $'true && \\\ncd ../o && gh pr merge 111' '. ./env.sh && gh pr merge 111' 'f() { gh pr merge 111; }; cd ../o; f'
+  # finding 1: cwd is the directory after the command
+  unsure 'gh pr merge 111 && cd ../o' 'gh pr merge 111; pushd ../o' $'gh pr merge 111\npopd' 'gh pr merge 111; source x' 'gh pr merge 111; chdir x' \
+    'gh pr merge 111; gh repo set-default x/y' 'gh pr merge 111; git remote set-url origin x'
+  # finding 2: text in a quoted heredoc inside "$(...)"; text a shell would run is not just text
+  quiet $'git commit -m "$(cat <<\'EOF\'\nit\'s `x`: gh pr merge 111\nEOF\n)"' \
+    $'gh pr create --title "fix merge" --body "$(cat <<-\'EOF\'\n\tdon\'t\n\tgh pr merge 111\n\tEOF\n)"' \
+    $'git add x # gh pr merge 111' 'gh issue create --body "use gh pr merge 111"' 'printf "gh pr merge 111"' 'echo "a $X"; echo "gh pr merge 111"' \
+    "echo \"a \$X\"; echo 'gh pr merge 111'" $'echo $X # it\'s gh pr merge 111'
+  unsure $'bash <<EOF\ngh pr merge 111\nEOF' $'cat <<EOF\n$(gh pr merge 111)\nEOF' $'cat <<\'EOF\' && gh pr merge 111\nx\nEOF' 'echo "gh pr merge 111" | sh' 'echo $X; sh -c "gh pr merge 111"' \
+    'echo "$(echo "a"; gh pr merge 111)"'
+  # finding 3: the repo is not guessed
+  unsure 'timeout 9 env -C ../o gh pr merge 111' 'time env -C ../o gh pr merge 111' 'command env -C ../o gh pr merge 111' 'eval "$X"; gh pr merge 111' \
+    'export "$X"; gh pr merge 111' 'env $X gh pr merge 111' '>/dev/null cd ../o; gh pr merge 111' 'GH_REPO=x/y timeout 9 sudo gh pr merge 111' \
+    'GH_REPO=$(cat r) gh pr merge 111' 'GH_REPO= gh pr merge 111' 'GH_REPO=x/y; gh pr merge 111' 'gh pr merge 111 -R "$R"' 'gh pr merge 111 -R o'
+  # finding 4: other hosts and git dirs
+  unsure 'GIT_DIR=../o/.git gh pr merge 111' 'export GIT_DIR=../o/.git; gh pr merge 111' 'GH_HOST=ghe.x gh pr merge 111' \
+    'GH_REPO=x/y GH_HOST=ghe.x gh pr merge 111' 'export GH_HOST=ghe.x; gh pr merge 111 -R x/y' 'gh pr merge https://ghe.x/o/r/pull/111' \
+    'gh pr merge 111 -R ghe.x/o/r'
+  # finding 5: redirections are not arguments; exactly one literal PR
+  unsure 'gh pr merge --squash 2>&1' 'gh pr merge > 2' 'gh pr merge 111 2' 'gh pr merge 111 --unknown 2' 'gh pr merge 111 --unknown' 'gh pr merge 111 >' 'gh pr merge #111' 'gh pr merge 111 >| f' 'gh pr merge 111 &'
+  # finding 6: a real merge in another shape is never silent
+  unsure 'gh pr -R x/y merge 111' '/opt/bin/gh pr merge 111' "/bin/bash -c 'gh pr merge 111'" "bash -e -u -o pipefail -c 'gh pr merge 111'" '! gh pr merge 111'
+  looked 'o/r#111' $'gh pr \\\nmerge 111 \\\n  --squash' 'gh pr merge 111 --squash --delete-branch 2>&1 | tail -3' 'gh pr merge 111 -sd >out 2>/dev/null' \
+    'gh pr merge "#111" -t "a; b" --admin' "gh pr merge 111 --body 'x \$y' --match-head-commit abc; gh pr view 111" 'gh pr merge 2>&1 111' 'gh pr merge 111 # done' 'gh pr merge 111 &>out' 'gh pr merge 111 --author-email a@b -F f'
+  looked 'x/y#111' 'GH_REPO=x/y gh pr merge 111' 'cd ../o && GH_REPO=x/y gh pr merge 111' 'cd ../o; gh pr merge 111 --repo=x/y' 'gh pr merge 111 -R github.com/x/y && pushd ../o'
+  # finding 7: a full PR URL names its repo
+  looked 'o/r3#111' 'cd ../o && gh pr merge https://github.com/o/r3/pull/111' 'export GH_REPO=x/y; gh pr merge https://github.com/o/r3/pull/111' \
+    'GH_REPO=x/y gh pr merge https://github.com/o/r3/pull/111 -R x/y'
+  # round two, 1: a line continuation is none inside a comment or after an escaped backslash
+  unsure $'gh pr merge 111 # x \\\ncd ../o' $'gh pr merge 111 \\\n; cd ../o' $'(gh pr \\\nmerge 111)' $'(true); echo "$(gh pr \\\nmerge 111)"'
+  looked 'o/r#111' $'# note \\\ngh pr merge 111' $'echo a\\\\\ngh pr merge 111' $'gh pr merge 11\\\n1'
+  # 2: no repo and no valid cwd
+  for d in "" "$tmp/gone" .; do
+    expect_out "cwd '$d': reminder only" "NOT looked up" "$(tmp="$d" mj 'gh pr merge 111')"
+    expect_eq  "cwd '$d': nothing recorded" "$before" "$(pend coord-1)"
+    expect_out "cwd '$d', -R given: recorded" "merged x/y#111." "$(tmp="$d" mj 'gh pr merge 111 -R x/y')"
+    bash "$root/plugins/coordinator/scripts/next-clear.sh" coord-1 'x/y#111' "test" >/dev/null 2>&1
+  done
+  # 3: -R or a URL: whatever stands beside it; without, the strict list
+  looked 'x/y#111' 'X=$(git rev-parse HEAD); gh pr merge 111 -R x/y --match-head-commit "$X"; echo "rc=$?"' 'git -C ../o pull; gh pr merge 111 -Rx/y' \
+    $'set -e\ncd ../o\ngh pr merge 111 -R=x/y --subject=a' 'export GH_REPO=o/r && gh pr merge 111 --repo=x/y' 'GH_REPO=o/r gh pr merge 111 -R x/y; source x' \
+    'echo "it\"s"; gh pr merge 111 -R x/y --match-head-commit="${X}"' "X=\$(gh pr view 1 -q '.a|(.b)'); echo \$X; gh pr merge 111 -R x/y" 'gh pr merge 111 -R x/y 2>&12' 'X=$(a); gh pr merge 111 -R x/y; Y=$(b)'
+  unsure 'GH_REPO=x/y gh pr merge 111; source x' 'X=$(date); gh pr merge 111' 'echo "$(date)"; gh pr merge 111' 'GH_HOST=h; gh pr merge https://github.com/o/r/pull/111' \
+    'gh pr merge 111 -R x/y --match-head-commit $X' 'gh pr merge 111 -R x/y --body "$X"' 'gh pr merge 111 -R "$R"' 'gh pr merge "$N" -R x/y' 'echo "'"'"'$(gh pr merge 111)'"'"'"' \
+    'GH_REPO="x/y" gh pr merge 111' '"GH_REPO=x/y" gh pr merge 111' 'gh pr merge 111 -R x/y --match-head-commit=$X' 'gh pr merge 111 -R x/y --admin=$X' 'gh pr merge 111 -R x/y --subject=$X'
+  expect_out "a merge inside \$(...) beside a recorded one is reminded" "A merge: not a plain" "$(mj 'a=$(gh pr merge 112 -R o/r); gh pr merge 111 -R x/y')"
+  bash "$root/plugins/coordinator/scripts/next-clear.sh" coord-1 'x/y#111' "test" >/dev/null 2>&1
+  # 4: a shell is a command word
+  quiet 'ledger-commit.sh "then gh pr merge 111"' 'git add a.sh && git commit -m "gh pr merge 111"' 'git add a.sh sh.d *; git commit -m "gh pr merge 111"' "echo '\$(gh pr merge 111)'"
+  for c in sh bash zsh dash ksh eval xargs ssh source trap alias sudo\ sh /bin/sh; do unsure "$c \"gh pr merge 111\""; unsure "(true); $c 'gh pr merge 111'"; done
+  mj 'GH_REPO=x/y gh pr merge 111 && gh pr merge 112' >/dev/null
+  expect_eq "a GH_REPO= prefix holds for its own command only" "${before}x/y#111 o/r#112 " "$(pend coord-1)"
+  for k in x/y#111 o/r#112; do bash "$root/plugins/coordinator/scripts/next-clear.sh" coord-1 "$k" "test" >/dev/null 2>&1; done
   expect_eq  "false positives recorded nothing"        "o/r#12 o/r#13 o/r2#13 o/r3#14 o/r#7 " "$(pend coord-1)"
   expect_out "failed merge then '; echo ok': silent"   EMPTY "$(mr coord-1 'gh pr merge 16; echo ok')"
   mr coord-1 'gh pr merge 16 || true' >/dev/null
   expect_eq  "failed merge (still OPEN) not recorded"  "o/r#12 o/r#13 o/r2#13 o/r3#14 o/r#7 " "$(pend coord-1)"
   expect_out "--auto still queued: not recorded, says so" "queued the merge" "$(mr coord-1 'gh pr merge 15 --auto --squash')"
   expect_out "--auto on a ready PR: merged, recorded"  "merged o/r#30" "$(mr coord-1 'gh pr merge 30 --auto --squash')"
+  mr coord-1 'true && gh pr merge 6 -R a/b' >/dev/null
   mr coord-1 'if true; then gh pr merge 6 -R a/b; fi' >/dev/null
   mr coord-1 'env GH_PROMPT_DISABLED=1 gh pr merge 31 && nohup gh pr merge 32 >/dev/null' >/dev/null
   mr coord-1 'while false; do :; done; { gh pr merge 33 -R a/b; }; ! gh pr merge 34' >/dev/null
-  expect_eq  "merges inside if/env/nohup/{}/! recorded" "o/r#30 a/b#6 o/r#31 o/r#32 a/b#33 o/r#34 " "$(pend coord-1 | sed 's/^.*o\/r#7 //')"
-  expect_out "for loop with \$p: fail-open reminder"   "could not be read" "$(mr coord-1 'for p in 1 2; do gh pr merge $p; done')"
-  expect_out "xargs gh pr merge: fail-open reminder"   "could not be read" "$(mr coord-1 'echo 5 | xargs -n1 gh pr merge')"
-  for k in o/r#30 a/b#6 o/r#31 o/r#32 a/b#33 o/r#34; do bash "$root/plugins/coordinator/scripts/next-clear.sh" coord-1 "$k" "test" >/dev/null 2>&1; done
+  expect_eq  "merges inside if/env/nohup/{}/! are only reminded" "o/r#30 a/b#6 " "$(pend coord-1 | sed 's/^.*o\/r#7 //')"
+  expect_out "for loop with \$p: fail-open reminder"   "NOT looked up" "$(mr coord-1 'for p in 1 2; do gh pr merge $p; done')"
+  expect_out "xargs gh pr merge: fail-open reminder"   "NOT looked up" "$(mr coord-1 'echo 5 | xargs -n1 gh pr merge')"
+  for k in o/r#30 a/b#6; do bash "$root/plugins/coordinator/scripts/next-clear.sh" coord-1 "$k" "test" >/dev/null 2>&1; done
   expect_out "gh cannot answer: reminder, not recorded" "could not confirm" "$(mr coord-1 'gh pr merge 99')"
-  expect_out "branch-name merge: asks for the number"  "could not be read" "$(mr coord-1 'gh pr merge feature-x')"
+  expect_out "branch-name merge: asks for the number"  "NOT looked up" "$(mr coord-1 'gh pr merge feature-x')"
   expect_eq  "still five pending"                      "o/r#12 o/r#13 o/r2#13 o/r3#14 o/r#7 " "$(pend coord-1)"
 
   out="$(stop coord-1 false)"
@@ -427,6 +496,22 @@ echo "--- CI watch reminder fails open without python3"
 "$root/plugins/coordinator/scripts/register.sh" coord-7 "$tmp/ledger" "$tmp/proj" >/dev/null
 expect_out "no python3: phrase anywhere -> reminder"   'run_in_background' "$(printf '{"session_id":"coord-7","hook_event_name":"UserPromptSubmit","prompt":"x PR ready #3"}' | PATH="$nopy" "$nopy/bash" "$hooks/ci-watch-reminder.sh")"
 expect_out "no python3: other prompt -> silent"        EMPTY "$(printf '{"session_id":"coord-7","hook_event_name":"UserPromptSubmit","prompt":"status?"}' | PATH="$nopy" "$nopy/bash" "$hooks/ci-watch-reminder.sh")"
+echo "--- a crash of a hook's python reader reminds instead of going silent (#20)"
+crash="$tmp/crash"; mkdir -p "$crash"   # python3 that crashes on the two readers only, after a first (wrong) finding
+cat >"$crash/python3" <<CR
+#!/usr/bin/env bash
+case "\$*" in *may_merge*) echo "MERGED o/r#12"; exit 1 ;; *cross-session-message*) exit 1 ;; esac
+exec "$(command -v python3)" "\$@"
+CR
+chmod +x "$crash/python3"
+for mode in jq python3; do
+  if [[ $mode == python3 ]]; then export COORDINATOR_NO_JQ=1; fi
+  expect_out "$mode: merge-reminder reader crash: reminder"  "NOT looked up" "$(PATH="$crash:$PATH" mr coord-7 'gh pr merge 12')"
+  expect_eq  "$mode: merge-reminder reader crash: nothing recorded" "" "$(pend coord-7)"
+  expect_out "$mode: ci-watch reader crash, phrase anywhere -> reminder" 'run_in_background' "$(printf '{"session_id":"coord-7","hook_event_name":"UserPromptSubmit","prompt":"x PR ready #3"}' | PATH="$crash:$PATH" bash "$hooks/ci-watch-reminder.sh")"
+  expect_out "$mode: ci-watch reader crash, other prompt: silent" EMPTY "$(printf '{"session_id":"coord-7","hook_event_name":"UserPromptSubmit","prompt":"status?"}' | PATH="$crash:$PATH" bash "$hooks/ci-watch-reminder.sh")"
+done
+unset COORDINATOR_NO_JQ
 echo "--- CI watch reminder on \"PR ready\" (UserPromptSubmit, inbox tools)"
 "$root/plugins/coordinator/scripts/register.sh" coord-6 "$tmp/ledger" "$tmp/proj" >/dev/null
 up() { python3 -I -c 'import json,sys; print(json.dumps({"session_id":sys.argv[1],"hook_event_name":"UserPromptSubmit","prompt":sys.argv[2]}))' "$1" "$2" | bash "$hooks/ci-watch-reminder.sh"; }
