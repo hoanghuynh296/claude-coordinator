@@ -246,6 +246,46 @@ expect_lint "reviews: columns by name, any order" ok "$w/r10" "review of 'Filter
 expect_lint "reviews: rows of other sections are not read" ok "$w/r10" "2 warning(s)"
 fresh r11; printf '## Reviews due\n```\n| web | | | soon |\n```\n' >> "$w/r11/coordination/ROADMAP.md"
 expect_lint "reviews: a code block is ignored" ok "$w/r11" "1 warning(s)"
+for v in tbd TODO n/a '?'; do
+  rows r13 "| web: Filters | faster | $v | $future |"
+  expect_lint "reviews: '$v' is a missing field" ok "$w/r13" "without its measure (write"
+done
+# section <name> <header cells> <row cells>...: a Reviews due section with another header
+section() { local d="$1"; shift; fresh "$d"; sed -i.bak '/^## Reviews due/,$d' "$w/$d/coordination/ROADMAP.md"; rm "$w/$d/coordination/ROADMAP.md.bak"
+  { echo "## Reviews due"; echo "$1"; echo "|---|---|---|---|"; shift; printf '%s\n' "$@"; } >> "$w/$d/coordination/ROADMAP.md"; }
+section r14 "| Nhóm | Lý do | Cách đo | Ngày xem lại |" "| web: Filters | faster | none | $past |"
+expect_lint "reviews: unknown column names are read by position" ok "$w/r14" "review of 'web: Filters' was due $past"
+expect_lint "reviews: unknown column names: that warning alone" ok "$w/r14" "2 warning(s)"
+section r15 "| Due | Group | Why | Measure |" "| $future | web: Filters | faster | none |"
+expect_lint "reviews: a column named Due is the date" ok "$w/r15" "1 warning(s)"
+section r16 "| Group | Reviewer | Why | Measure | Date |" "| web: Filters | someone | faster | none | $future |"
+expect_lint "reviews: a Reviewer column is not the date" ok "$w/r16" "1 warning(s)"
+section r17 "| Group | Why | Review date |" "| web: Filters | faster | $future |"
+expect_lint "reviews: a table without a measure column" ok "$w/r17" "without its measure (write"
+section r18 "| Group | Why | Measure | Review date |" "| web: Filters | faster | none | $future |" '```x```' \
+  "#109 is next" "<!-- a note --> text" "<!--" "| old | | | soon |" "-->" "<!-- | old | | | soon | -->" "| web: Export | asked | none | $past |"
+expect_lint "reviews: inline code, a #ref line and comments do not end the table" ok "$w/r18" "review of 'web: Export' was due"
+expect_lint "reviews: a row inside a comment is not read" ok "$w/r18" "2 warning(s)"
+section r19 "| Group | Why | Measure | Review date |" "| $(python3 -c 'print("-|" * 60000)')x |"
+t0=$SECONDS; expect_lint "reviews: a very long row ends in time" ok "$w/r19" "0 error(s)"
+if [[ $((SECONDS - t0)) -lt 10 ]]; then pass=$((pass+1)); echo "PASS reviews: the long row is read in linear time"
+else failn=$((failn+1)); echo "FAIL reviews: the long row took $((SECONDS - t0)) s"; fi
+# a failure inside the check is a warning: the same script with a check that raises
+sed 's/^    default = {f: n for n, f in enumerate(fields)}$/    raise RuntimeError("boom")/' "$scripts/ledger-lint.sh" > "$w/broken-lint.sh"
+rc=0; out="$(bash "$w/broken-lint.sh" "$w/r0" 2>&1)" || rc=$?
+if [[ $rc -eq 0 && "$out" == *"could not be checked (RuntimeError: boom)"* ]]; then pass=$((pass+1)); echo "PASS reviews: a crash in the check is a warning"
+else failn=$((failn+1)); echo "FAIL reviews: crash rc=$rc: $out"; fi
+# a locale that cannot print the ledger's text
+rows r20 "| Nhóm đầu → v1 | w | none | 2020-01-01 |"
+printf '#### Group Nhóm → v0.11.0\n' >> "$w/r20/coordination/ROADMAP.md"
+locales="$(locale -a 2>/dev/null || true)"
+for loc in en_US.ISO8859-1 en_US.US-ASCII; do
+  if grep -qx "$loc" <<<"$locales"; then
+    rc=0; out="$(LC_ALL="$loc" bash "$scripts/ledger-lint.sh" "$w/r20" 2>&1)" || rc=$?
+    if [[ $rc -eq 0 && "$out" == *"was due 2020-01-01"* && "$out" == *"needs its size"* ]]; then pass=$((pass+1)); echo "PASS reviews: non-ASCII text under $loc"
+    else failn=$((failn+1)); echo "FAIL reviews: $loc rc=$rc: $out"; fi
+  else echo "SKIP reviews: locale $loc is missing"; fi
+done
 # the old form: a ROADMAP without the table; the exit code is that of the rest of the ledger
 fresh r12; sed -i.bak '/^## Reviews due/,/^## Verification debt/{/^## Verification debt/!d;}' "$w/r12/coordination/ROADMAP.md"; rm "$w/r12/coordination/ROADMAP.md.bak"
 if grep -q 'Reviews due' "$w/r12/coordination/ROADMAP.md"; then failn=$((failn+1)); echo "FAIL the old form still has the table"; fi

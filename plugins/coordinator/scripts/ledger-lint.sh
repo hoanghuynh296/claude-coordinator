@@ -275,26 +275,56 @@ if roadmap is not None:
             warn(f"coordination/ROADMAP.md:{i}: a release group heading needs its size: "
                  "Group <name> → vX.Y.Z (large|small)")
 
-    # "Reviews due": released large groups to look at again. Warnings only.
-    fields = ["group", "why", "measure", "review date"]
-    names = {"group": "group", "why": "why|reason", "measure": "measure", "review date": "date|review"}
-    default = {"group": 0, "why": 1, "measure": 2, "review date": 3}
+# "Reviews due": released large groups to look at again. Warnings only.
+def check_reviews(roadmap):
+    names = {"group": r"\bgroup\b", "why": r"\bwhy\b|\breason\b", "measure": r"\bmeasure\b",
+             "review date": r"\bdate\b|\bdue\b"}
+    fields = list(names)
+    default = {f: n for n, f in enumerate(fields)}
+    today = datetime.date.today()
     def cells_of(line):
         row = re.sub(r"^\||(?<!\\)\|$", "", line.strip())
         return [c.strip().strip("`*_ ") for c in re.split(r"(?<!\\)\|", row)]
     def is_rule(line):
-        return bool(re.match(r"\s*\|[\s:|-]*-[\s:|-]*$", line))
+        return bool(re.fullmatch(r"\s*\|[\s:|-]*", line)) and "-" in line
     def unfilled(cell):  # empty, or only template fields: "<unit>: <group> v<X.Y.Z>"
         return bool(re.fullmatch(r"[\s:v]*", re.sub(r"<(?![a-z]+://)[A-Za-z][^<>]*>", "", cell)))
-    level, fence, cols = 0, False, default
+    def columns(cells):  # by exact name, then by a word of the name, then by position; each column once
+        cols = {}
+        for f in fields:
+            cols[f] = next((n for n, c in enumerate(cells) if c.lower() == f), None)
+        for f in fields:
+            if cols[f] is None:
+                cols[f] = next((n for n, c in enumerate(cells)
+                                if n not in cols.values() and re.search(names[f], c, re.I)), None)
+        for f in fields:
+            if cols[f] is None and default[f] not in cols.values():
+                cols[f] = default[f]
+        return cols
+    level, fence, comment, cols = 0, "", False, default
     for i, line in enumerate(roadmap, 1):
-        if re.match(r"\s*(```|~~~)", line):
-            fence = not fence
         if fence:
+            if line.strip().startswith(fence) and set(line.strip()) == {fence[0]}:
+                fence = ""
             continue
-        h = re.match(r"\s*(#+)\s*(.*)", line)
+        if comment:
+            if "-->" not in line:
+                continue
+            line, comment = line.split("-->", 1)[1], False
+        while "<!--" in line:
+            head, tail = line.split("<!--", 1)
+            if "-->" not in tail:
+                comment = not head.strip()
+                line = head if comment else line
+                break
+            line = head + tail.split("-->", 1)[1]
+        m = re.match(r"\s*(`{3,}(?=[^`]*$)|~{3,})", line)
+        if m:
+            fence = m.group(1)
+            continue
+        h = re.match(r"\s*(#{1,6})\s(.*)", line)
         if h:
-            if re.match(r"reviews due\b", h.group(2), re.I):
+            if re.match(r"reviews due\b", h.group(2).strip(), re.I):
                 level, cols = len(h.group(1)), default
             elif len(h.group(1)) <= level:
                 level = 0
@@ -302,9 +332,8 @@ if roadmap is not None:
         if not level or not re.match(r"\s*\|", line) or is_rule(line):
             continue
         cells = cells_of(line)
-        if i < len(roadmap) and is_rule(roadmap[i]):  # the header row: columns by name, any order
-            found = {f: next((n for n, c in enumerate(cells) if re.search(names[f], c, re.I)), None) for f in fields}
-            cols = found if any(n is not None for n in found.values()) else default
+        if i < len(roadmap) and is_rule(roadmap[i]):
+            cols = columns(cells)  # the header row
             continue
         if all(unfilled(c) for c in cells):
             continue  # an empty row, or the template's
@@ -323,10 +352,20 @@ if roadmap is not None:
             due = None
         if due is None:
             warn(f"coordination/ROADMAP.md:{i}: review date '{val['review date']}' is not readable (one YYYY-MM-DD)")
-        elif due < datetime.date.today():
+        elif due < today:
             warn(f"coordination/ROADMAP.md:{i}: review of '{val['group']}' was due {due} "
-                 f"({(datetime.date.today() - due).days} days ago); review it, then delete the row or set a new date")
+                 f"({(today - due).days} days ago); review it, then delete the row or set a new date")
 
+if roadmap is not None:
+    try:
+        check_reviews(roadmap)
+    except Exception as e:  # a reminder must never refuse a commit
+        warn(f"coordination/ROADMAP.md: 'Reviews due' could not be checked ({type(e).__name__}: {e})")
+
+try:  # a message quotes ledger text: a locale that cannot print it must not fail the lint
+    sys.stdout.reconfigure(errors="backslashreplace")
+except AttributeError:
+    pass
 for w in warnings:
     print(f"warning: {w}")
 for e in errors:

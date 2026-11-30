@@ -65,8 +65,8 @@ what would verify it.
 
 A large group says `Why:` and `Measure:` under its heading. When it is released it leaves the
 backlog as one row of "Reviews due" (group, why, measure or `none`, review date). The
-coordinator reviews the row itself once its date has passed (`audit.md` step 3) and deletes it; the
-owner is asked only to drop or redirect something. A ledger without the table stays valid.
+coordinator reviews the row itself once its date has passed (`audit.md` step 3); it is then
+deleted, or gets a later date. The owner is asked only to drop or redirect something. A ledger without the table stays valid.
 
 An issue sits in exactly one group. An item without an issue is an idea, not backlog. Either create the issue or leave it under
 "Ideas".

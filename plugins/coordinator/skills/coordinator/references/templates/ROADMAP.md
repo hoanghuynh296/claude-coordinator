@@ -35,7 +35,7 @@ Blocked by debt: <verification debt rows that must clear first, or nothing>
 ## Reviews due
 
 Released large groups, to be looked at again: did it do what it was for? Added at release,
-deleted by the coordinator once reviewed. Measure may be `none`; review date is YYYY-MM-DD.
+reviewed by the coordinator, then deleted, or gets a later date. Measure may be `none`; review date is YYYY-MM-DD.
 
 | Group | Why | Measure | Review date |
 |---|---|---|---|
