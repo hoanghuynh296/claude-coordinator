@@ -272,7 +272,10 @@ lane jobs; run it locally with the template path when a change touches `bootstra
     drop or redirect something. **Upgrade (each ledger):** re-run `install-guards.sh <ledger-dir>`
     (the pre-commit hook runs a copy of the lint). Optional: add the table from the ROADMAP template
     now; the next release of a large group adds it. A ROADMAP without it stays valid.
-- **Unreleased**
+- **0.14.1** (2026-11-30): a patch release, the release group "Group Process phases 0 and 1": the
+  process measured (`process-report.py`), cheaper and clearer model and effort choices, a CI watch
+  that follows run ids, and fixes to merge-reminder, `merge-pr.sh`, `prune-worktrees.sh` and the
+  lean-tools notes. To upgrade a project, run the list "Upgrade to 0.14.1" at the end of this entry.
   - Lean tools, where they apply (#91): a desktop worktree session reads project settings from the
     main checkout's root, a CLI session from its worktree, so on the desktop the set needs a main
     checkout that holds it. `disableClaudeAiConnectors` has no effect in desktop sessions and
@@ -309,12 +312,26 @@ lane jobs; run it locally with the template path when a change touches `bootstra
     process change (#92): cost per issue, share above 250k context, model and real effort from the
     transcript, review rounds, PR size. It counts a forked session's copied messages once and skips
     the assistant copies in `api-request-blob` rows. `token-report.py` is unchanged. Test
-    `process-report-test.sh`. **Upgrade:** none.
+    `process-report-test.sh`. Review findings (#97): linked-issue lists with the separators `/ + ;`
+    and a space, PR-ready lines such as "PR ready (PR 198) head ..." give the right number (a report
+    with no number is counted in `ready_without_pr`, not as a PR), `PR #N of owner/other` is taken as
+    local, long words are read in linear time, and a whole-group run without `--prs` merges equal
+    issue numbers across repos. **Upgrade:** none.
   - `prune-worktrees.sh`: fresh writes in `.venv` and `.next` no longer keep a finished worktree
     (#44), unless the folder holds a nested `.git`; a tree that cannot be read in full is kept, and a
     worktree named like a skipped folder still gets its age check. The unit brief, `oneoff-builder` and the UI pack say draft shots go outside the
     worktree. **Upgrade:** a running dev server no longer keeps its worktree: `git worktree lock` a
     preview that must stay.
+  - `ci-watch.sh` watches run ids and reruns once on a proven infra failure (#13).
+    `ci-watch.sh <owner/repo> --run <run-id>` watches one workflow run and exits with its
+    conclusion (no stale-head, not-open or no-checks there). In PR mode a run whose job failed
+    only outside its own steps (a real post step failed or was cancelled, or the job was cancelled
+    after every step) is rerun once (`gh run rerun --failed`), only for a reported `<sha>`, a
+    `pull_request` run of the first attempt on the PR's head; every other failure is red, labelled
+    `[infra, not rerun: <why>]`, and `--run` never reruns. On red it prints the failed job and step
+    and the last 30 log lines before the last line. What the API does not prove is red (the state
+    rules are in the script header). **Behaviour change:** a PR whose checks are all skipped is now
+    red (was green). Test `ci-watch-test.sh` (fake gh). **Upgrade:** none.
   - merge-reminder looks up and records only an allow-list of shapes (#20): `[GH_REPO=x/y] gh pr merge`
     with literal arguments, as a top-level command of a plain list. With `-R` or a github.com PR URL
     whatever stands beside it does not matter (except `GH_HOST`). Without, only harmless commands may:
@@ -325,6 +342,17 @@ lane jobs; run it locally with the template path when a change touches `bootstra
     Also missing from the #11 entry: the CI watch reminder fails open (no python3, or its reader
     crashes: "PR ready" anywhere in the text reminds). Tests cover a reader crash in both hooks.
     **Upgrade:** none.
+  - **Upgrade to 0.14.1 (each project, from 0.14.0):** the ordered list of the Upgrade items above.
+    From an older version, run "Upgrade to 0.14.0" first.
+    1. **Lean tools (#91), each unit repo with a lock:** re-run `install-guards.sh --tools "<groups>"
+       <worktree>`, commit both files through a PR, then fast-forward the main checkout.
+    2. **Model and effort (#94), each profile:** nothing is forced; at its next edit move what is a
+       real limit to "Run limits" and drop the rest. Standing briefs: "Run:" for "Model:".
+    3. **Who deploys (#93), each profile:** check section 9 "Deploy": a line "The coordinator never
+       deploys" is out of date; name who deploys and who decides a rollback.
+    4. **Worktree previews (#44):** a running dev server no longer keeps its worktree;
+       `git worktree lock` a preview that must stay.
+    5. **Ledger:** set `Kit: 0.14.1 (...)` under `Updated:` in `COORDINATION.md`.
 
 - **0.14.0** (2026-11-29): coordinator cost, and upgrades and parity, in one release (the release
   groups "Coordinator cost" and "Upgrades and parity"; there is no 0.13.0). To upgrade a project,
