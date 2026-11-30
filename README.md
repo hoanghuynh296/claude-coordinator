@@ -200,7 +200,8 @@ id and must register again.
 
 | Script | Purpose |
 |---|---|
-| `init-ledger.sh <dir> [--name] [--owner] [--workspace]` | write the standard ledger layout from the templates; never overwrites |
+| `init-ledger.sh <dir> [--name] [--owner] [--workspace] [--plan FILE]` | write the standard ledger layout from the templates; never overwrites. `--plan`: refuses a plan `plan-check.sh` refuses, before anything is created; without it (adoption, re-run) nothing is checked |
+| `plan-check.sh <PLAN.md>` | refuses (exit 1, one line naming the file and the missing section) a plan without a non-empty "Objections" and a non-empty "Rejected options" section; headings at any level and in any case, not in code blocks or comments. It checks only that they exist, not their quality |
 | `ledger-lint.sh [dir]` | see above; budgets in the environment or in `<dir>/.ledger-lint` |
 | `ledger-commit.sh <ledger> "<message>" [path...]` | every ledger commit in one call: lint (errors only, nothing committed, exit 1), stage and commit only `COORDINATION.md`, `coordination/` and the extra paths (other changes stay unstaged and are counted), `pull --rebase --autostash`, push, one line `ledger-commit: <sha> pushed to <upstream> (<n> file(s))`. Rebase conflict: aborted, commit kept local (3); refused push (4); no upstream: commit only |
 | `install-guards.sh`, `pre-push-guard.sh` | see above |
@@ -214,7 +215,7 @@ id and must register again.
 | `check-context.sh [--role coordinator\|agent] [--profile PROFILE.md\|ledger] [--soft N] [--hard N] [--window N] [--porcelain] [session...]` | context size per session from its transcript, with the threshold it used and a level: `334k / soft 300k: SOFT`. `ok`, `SOFT` (finish the current issue, then rotate) or `HARD` (rotate now). Role: a session titled `Coordinator: …` is a coordinator (soft 300k, hard 450k), any other an agent (250k / 400k); `--role` (or `--coordinator`) sets it for all. `--profile` reads the thresholds from the ledger's PROFILE Budgets (values it does not give keep the defaults). `SOFT_AT`, `HARD_AT` (agents only), then `--soft`, `--hard` (everyone) win over both. `--window` / `CONTEXT_WINDOW` caps soft at 50% and hard at 75% of the context window; one run per model group. `--porcelain`: `<session> <tokens> <soft> <hard> <level>` per session, for scripts |
 | `token-report.py <transcript dir \| session.jsonl> [--top N] [--json]` | where a session and its subagents spent tokens: calls, input, cache writes and reads, output, a weighted share, tool calls by tool, largest tool results; read-only (procedure `token-audit.md`) |
 | `process-report.py fetch \| report ...` | one window of one product repo: cost per issue (or not attributable, with the reason), share above 250k, model and real effort per session, review rounds and hand-written size per PR; numbers and ids only (`procedures/token-audit.md`, "Process baseline") |
-| `bootstrap.sh <owner/repo> <dir> ...` | the single-repo SaaS starting point: repo from a template (default `hoanghuynh296/agent-project-template`, which is private: pass `--template <your repo>`), placeholders, `develop`, labels, ledger, branch protection that requires the jobs of the new repo's `ci.yml` (the template's lane jobs, which always report; `--check` adds more; rerun after removing a lane). `--ledger-only` creates just the ledger; `--dry-run` prints every action |
+| `bootstrap.sh <owner/repo> <dir> ...` | the single-repo SaaS starting point: repo from a template (default `hoanghuynh296/agent-project-template`, which is private: pass `--template <your repo>`), placeholders, `develop`, labels, ledger, branch protection that requires the jobs of the new repo's `ci.yml` (the template's lane jobs, which always report; `--check` adds more; rerun after removing a lane). Creating a project needs `--plan`, checked by `plan-check.sh` before anything is created; a re-run with no plan or the plan the project already has is not checked. `--ledger-only` creates just the ledger; `--dry-run` prints every action |
 
 ## Layout
 
@@ -231,8 +232,8 @@ plugins/coordinator/
   commands/*.md
   agents/{reviewer,oneoff-builder}.md
   hooks/hooks.json, hooks/{lib,coordinator-guard,session-start,kit-notice,merge-reminder,next-sent,next-guard,ci-watch-reminder,rotation-guard,ag-chain}.sh
-  scripts/{ag-install,init-ledger,ledger-lint,ledger-commit,merge-pr,install-guards,pre-push-guard,register,check-context,next-clear,ci-watch,prune-worktrees,bootstrap}.sh
-tests/{hooks,parity,ag-install,ci-watch,merge-pr,ledger-lint,ledger-commit,pre-push-guard,structure,bootstrap,exec-bits,check-context,prune-worktrees,rotation-guard,rule-trial}-test.sh
+  scripts/{ag-install,init-ledger,ledger-lint,ledger-commit,merge-pr,install-guards,pre-push-guard,register,check-context,next-clear,ci-watch,prune-worktrees,plan-check,bootstrap}.sh
+tests/{hooks,parity,ag-install,ci-watch,merge-pr,ledger-lint,ledger-commit,pre-push-guard,structure,plan-check,bootstrap,exec-bits,check-context,prune-worktrees,rotation-guard,rule-trial}-test.sh
 trials/README.md, trials/trial.py, trials/<rule>/            (rule trials; not part of the plugin)
 .github/workflows/tests.yml
 ```
@@ -251,6 +252,7 @@ bash tests/token-report-test.sh    # token-report.py on a fixture session with a
 bash tests/process-report-test.sh  # process-report.py on fixtures: multi-issue session, streamed and forked duplicates, effort change, missing usage, rounds, PR sizes, window
 bash tests/pre-push-guard-test.sh  # merged, closed and open PRs with a fake gh; install-guards
 bash tests/bootstrap-test.sh [template-dir]   # full bootstrap against local bare repos and a fake gh; required checks
+bash tests/plan-check-test.sh      # plan-check.sh headings, code blocks, empty sections; init-ledger.sh --plan: refused, accepted, no plan
 bash tests/structure-test.sh       # commands, procedures and the skill agree; listing text fits the cap; key rules present
 bash tests/exec-bits-test.sh       # every plugin *.sh is executable in git
 bash tests/agent-tools-test.sh     # install-guards --tools: merge, idempotent, groups back on, refusals, catalog spares core tools
@@ -270,13 +272,33 @@ lane jobs; run it locally with the template path when a change touches `bootstra
 ## Changes
 
 - **Unreleased**
+  - "Reviews due" (#109): a large release group says `Why:` and `Measure:` (`ticket.md` step 3) and, when released,
+    becomes a row of the ROADMAP's new "Reviews due" table (group, why, measure or `none`,
+    review date) instead of being deleted (`milestone-close.md` step 7). `ledger-lint.sh` warns,
+    never fails, about a row past its date, with a missing field or with an unreadable date. The
+    coordinator reviews such rows itself (`audit.md` step 3, `status.md`) and asks the owner only to
+    drop or redirect something. **Upgrade (each ledger):** re-run `install-guards.sh <ledger-dir>`
+    (the pre-commit hook runs a copy of the lint). Optional: add the table from the ROADMAP template
+    now; the next release of a large group adds it. A ROADMAP without it stays valid.
+  - A plan without objections is refused (#111): `bootstrap.sh` and `init-ledger.sh` (new `--plan`)
+    run the new `plan-check.sh` before they create anything and refuse a PLAN without a non-empty
+    "Objections" and a non-empty "Rejected options" section, in one line. Only the presence of the
+    sections is checked, not their quality.
+    Without a plan: `bootstrap.sh` refuses to create a project (no repo yet, or `TEMPLATE.md` still
+    in it). Re-runs, `--ledger-only` and `init-ledger.sh` (adoption, existing ledger) work as
+    before, and so does a re-run with the plan the project already has.
+    **Upgrade:** existing projects and ledgers: nothing to do. New project: give the PLAN both
+    sections and pass it with `--plan` to `bootstrap.sh`, or to `init-ledger.sh` when you create
+    the ledger directly.
   - A behaviour rule is tried before it is added (#108): `trials/README.md` (3 to 5 cases, each run
     with and without the rule, judged by patterns fixed before the run; no difference means the
     rule is not added), `trials/trial.py`, one worked example on an existing rule, and
     `tests/rule-trial-test.sh`. For work on the kit itself; nothing in the plugin changes.
     **Upgrade:** none.
-
-- **Unreleased**
+- **0.14.1** (2026-11-30): a patch release, the release group "Group Process phases 0 and 1": the
+  process measured (`process-report.py`), cheaper and clearer model and effort choices, a CI watch
+  that follows run ids, and fixes to merge-reminder, `merge-pr.sh`, `prune-worktrees.sh` and the
+  lean-tools notes. To upgrade a project, run the list "Upgrade to 0.14.1" at the end of this entry.
   - Lean tools, where they apply (#91): a desktop worktree session reads project settings from the
     main checkout's root, a CLI session from its worktree, so on the desktop the set needs a main
     checkout that holds it. `disableClaudeAiConnectors` has no effect in desktop sessions and
@@ -313,12 +335,26 @@ lane jobs; run it locally with the template path when a change touches `bootstra
     process change (#92): cost per issue, share above 250k context, model and real effort from the
     transcript, review rounds, PR size. It counts a forked session's copied messages once and skips
     the assistant copies in `api-request-blob` rows. `token-report.py` is unchanged. Test
-    `process-report-test.sh`. **Upgrade:** none.
+    `process-report-test.sh`. Review findings (#97): linked-issue lists with the separators `/ + ;`
+    and a space, PR-ready lines such as "PR ready (PR 198) head ..." give the right number (a report
+    with no number is counted in `ready_without_pr`, not as a PR), `PR #N of owner/other` is taken as
+    local, long words are read in linear time, and a whole-group run without `--prs` merges equal
+    issue numbers across repos. **Upgrade:** none.
   - `prune-worktrees.sh`: fresh writes in `.venv` and `.next` no longer keep a finished worktree
     (#44), unless the folder holds a nested `.git`; a tree that cannot be read in full is kept, and a
     worktree named like a skipped folder still gets its age check. The unit brief, `oneoff-builder` and the UI pack say draft shots go outside the
     worktree. **Upgrade:** a running dev server no longer keeps its worktree: `git worktree lock` a
     preview that must stay.
+  - `ci-watch.sh` watches run ids and reruns once on a proven infra failure (#13).
+    `ci-watch.sh <owner/repo> --run <run-id>` watches one workflow run and exits with its
+    conclusion (no stale-head, not-open or no-checks there). In PR mode a run whose job failed
+    only outside its own steps (a real post step failed or was cancelled, or the job was cancelled
+    after every step) is rerun once (`gh run rerun --failed`), only for a reported `<sha>`, a
+    `pull_request` run of the first attempt on the PR's head; every other failure is red, labelled
+    `[infra, not rerun: <why>]`, and `--run` never reruns. On red it prints the failed job and step
+    and the last 30 log lines before the last line. What the API does not prove is red (the state
+    rules are in the script header). **Behaviour change:** a PR whose checks are all skipped is now
+    red (was green). Test `ci-watch-test.sh` (fake gh). **Upgrade:** none.
   - merge-reminder looks up and records only an allow-list of shapes (#20): `[GH_REPO=x/y] gh pr merge`
     with literal arguments, as a top-level command of a plain list. With `-R` or a github.com PR URL
     whatever stands beside it does not matter (except `GH_HOST`). Without, only harmless commands may:
@@ -329,6 +365,17 @@ lane jobs; run it locally with the template path when a change touches `bootstra
     Also missing from the #11 entry: the CI watch reminder fails open (no python3, or its reader
     crashes: "PR ready" anywhere in the text reminds). Tests cover a reader crash in both hooks.
     **Upgrade:** none.
+  - **Upgrade to 0.14.1 (each project, from 0.14.0):** the ordered list of the Upgrade items above.
+    From an older version, run "Upgrade to 0.14.0" first.
+    1. **Lean tools (#91), each unit repo with a lock:** re-run `install-guards.sh --tools "<groups>"
+       <worktree>`, commit both files through a PR, then fast-forward the main checkout.
+    2. **Model and effort (#94), each profile:** nothing is forced; at its next edit move what is a
+       real limit to "Run limits" and drop the rest. Standing briefs: "Run:" for "Model:".
+    3. **Who deploys (#93), each profile:** check section 9 "Deploy": a line "The coordinator never
+       deploys" is out of date; name who deploys and who decides a rollback.
+    4. **Worktree previews (#44):** a running dev server no longer keeps its worktree;
+       `git worktree lock` a preview that must stay.
+    5. **Ledger:** set `Kit: 0.14.1 (...)` under `Updated:` in `COORDINATION.md`.
 
 - **0.14.0** (2026-11-29): coordinator cost, and upgrades and parity, in one release (the release
   groups "Coordinator cost" and "Upgrades and parity"; there is no 0.13.0). To upgrade a project,
