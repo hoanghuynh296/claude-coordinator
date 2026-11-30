@@ -8,7 +8,12 @@
 # Options:
 #   --values FILE       KEY=VALUE lines for the template placeholders ({{KEY}}); required
 #                       while TEMPLATE.md still exists in the repo
-#   --plan FILE         approved plan, copied to docs/PLAN.md
+#   --plan FILE         approved plan, copied to docs/PLAN.md. Required to create a project (the
+#                       repo does not exist, or TEMPLATE.md is still in it). Refused before anything
+#                       is created when it has no "Objections" or no "Rejected options" section: only
+#                       their presence is checked, not their quality (plan-check.sh). Not checked on a
+#                       re-run: --plan is the docs/PLAN.md of a finished project, or --ledger-only
+#                       with an existing ledger. A re-run and --ledger-only need no plan
 #   --check NAME        extra required status check (repeatable). By default the required checks
 #                       are the jobs of the new repo's .github/workflows/ci.yml (the lanes left
 #                       after unused ones are removed); after removing a lane, rerun to update them
@@ -23,7 +28,7 @@
 # Exits non-zero on the first failing step.
 set -euo pipefail
 
-usage() { sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 [[ $# -ge 2 ]] || usage
 repo="$1"; local_dir="$2"; shift 2
@@ -58,6 +63,7 @@ done
 
 plugin_root="$(cd "$(dirname "$0")/.." && pwd -P)"
 init_ledger="$plugin_root/scripts/init-ledger.sh"
+plan_check="$plugin_root/scripts/plan-check.sh"
 owner="${repo%%/*}"
 name="${repo##*/}"
 ledger_repo="${repo}-coordination"
@@ -109,6 +115,22 @@ print(f"    filled placeholders in {changed} file(s)")
 PY
 }
 
+# plan_known: this run approves no new plan. A project or ledger created before the plan check (or
+# any re-run with the same plan) must keep working.
+plan_known() {
+  local ref
+  if [[ $ledger_only -eq 1 ]]; then [[ -f "$ledger_dir/COORDINATION.md" ]]; return; fi
+  [[ -d "$local_dir/.git" ]] || return 1
+  for ref in refs/heads/develop refs/remotes/origin/develop; do
+    git -C "$local_dir" rev-parse --verify --quiet "$ref" >/dev/null || continue
+    git -C "$local_dir" cat-file -e "$ref:TEMPLATE.md" 2>/dev/null && return 1
+    git -C "$local_dir" show "$ref:docs/PLAN.md" 2>/dev/null | cmp -s - "$plan" && return 0
+  done
+  return 1
+}
+# Before anything is created.
+if [[ -n "$plan" ]] && ! plan_known; then bash "$plan_check" "$plan" || exit 1; fi
+
 [[ $dry -eq 1 ]] && printf 'DRY RUN: reading state only; nothing will be created or changed.\n'
 
 if [[ $ledger_only -eq 0 ]]; then
@@ -118,6 +140,7 @@ repo_new=0
 if gh repo view "$repo" >/dev/null 2>&1; then
   ok "exists"
 else
+  [[ -n "$plan" ]] || fail "new project: pass --plan with the approved plan (see plan-check.sh); nothing was created"
   act gh repo create "$repo" --private --template "$template" || fail "gh repo create"
   repo_new=1
   ok "created from template $template"
@@ -169,6 +192,7 @@ fi
 step "4/9 template placeholders and plan"
 if [[ $have_clone -eq 0 || -f "$local_dir/TEMPLATE.md" ]]; then
   [[ -n "$values" ]] || fail "TEMPLATE.md present: pass --values with the placeholders listed in it"
+  [[ -n "$plan" ]] || fail "TEMPLATE.md present, the project is not created yet: pass --plan with the approved plan"
   if [[ $dry -eq 1 ]]; then
     printf '    would fill {{KEY}} placeholders from %s in every tracked file, fail if any remain\n' "$values"
     [[ -n "$plan" ]] && printf '    would copy %s to docs/PLAN.md\n' "$plan"
