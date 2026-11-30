@@ -333,7 +333,6 @@ lane jobs; run it locally with the template path when a change touches `bootstra
     Also missing from the #11 entry: the CI watch reminder fails open (no python3, or its reader
     crashes: "PR ready" anywhere in the text reminds). Tests cover a reader crash in both hooks.
     **Upgrade:** none.
-
   - **Upgrade to 0.14.1 (each project, from 0.14.0):** the ordered list of the Upgrade items above.
     From an older version, run "Upgrade to 0.14.0" first.
     1. **Lean tools (#91), each unit repo with a lock:** re-run `install-guards.sh --tools "<groups>"
