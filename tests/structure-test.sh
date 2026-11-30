@@ -589,6 +589,41 @@ for body, words in zip(steps[2::2], need):
 for i in ("#10", "#38", "#50", "#53", "#54", "#56", "#57", "#58", "#59", "#64", "#84", "#85"):
     assert re.search(re.escape(i) + r"\b", part), i
 PY
+# Challenge before the plan (#112): the idea is heard, argued against and asked about with cards
+# before step 2 drafts anything; "do not build" stops; the PLAN keeps the two checked titles.
+python3 -I - "$skill/references/procedures" <<'PY6' && ok "kickoff, adopt and ticket challenge an idea first (#112)" || bad "the challenge rules (#112) are incomplete"
+import os, re, sys
+def text(n):
+    return " ".join(open(os.path.join(sys.argv[1], n), encoding="utf-8").read().split())
+def need(where, body, *words):
+    for w in words:
+        assert w in body, f"{where}: {w}"
+k, a, t = text("kickoff.md"), text("adopt.md"), text("ticket.md")
+s1, rest = k[k.index("## Step 1"):].split("## Step 2", 1)
+s2, rest = rest.split("## Step 3", 1)
+s4 = rest.split("## Step 4", 1)[1].split("## Step 5", 1)[0]
+hear, b = s1.split("### 1b.", 1)
+b, c = b.split("### 1c.", 1)
+need("1a", hear, "no objection, no proposal, no question list", "one open question")
+brief = b.split("```text", 1)[1].split("```", 1)[0]
+need("1b", b, "Before any plan exists", "fresh subagent", "not your opinion", "`not independent`")
+need("brief", brief, "Five angles, at most two points each", "check whether you can search the web",
+     '"not searched"', "riskiest assumption", "cheapest way to test it", "an opposite direction",
+     "a smaller direction", "do not build")
+assert re.findall(r" ([1-9])\. [A-Z]", brief) == list("12345"), "five angles"
+need("1c", c, "one main round", "AskUserQuestion", "First user", "Scope of the first stretch", "Measure",
+     "as told, the smaller one, the opposite one, do not build", "At most one question of a round is open",
+     "second round", "No third round", "a group or company handbook", "Budget, releaser", "one at a time",
+     "No ledger, repo, label, issue or registration is created")
+need("step 2", s2, "`## Objections`", "`## Rejected options`", "`not searched`", "a `<...>` left from a draft")
+need("step 4", s4, '--owner <github-user> --plan <PLAN.md>`')
+assert "Ask the owner these questions together" not in k, "the old interview is back"
+need("adopt", a, "`kickoff.md` steps 1a to 1c", '"Objections" and "Rejected options"', "plan-check.sh", "an opposite one",
+     '"Do not build" stops that work')
+need("ticket", t, "new **large** group; never for a small or urgent issue", "**one** point per angle", "owner queue",
+     '"Objections" and "Rejected options"')
+assert t.index("short challenge first") < t.index("1. From `coordination/PROFILE.md`"), "ticket: challenge before the steps"
+PY6
 n=$(python3 -I -c 'import sys; print(len(open(sys.argv[1], encoding="utf-8").read()))' "$skill/SKILL.md")
 [ "$n" -le 12000 ] && ok "SKILL.md is $n characters (budget 12,000)" || bad "SKILL.md is $n characters, over the 12,000 budget"
 echo "passed $pass, failed $failn"
