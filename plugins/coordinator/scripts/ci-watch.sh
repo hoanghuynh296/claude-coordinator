@@ -4,6 +4,8 @@
 # exit is what wakes the coordinator when CI ends, since a green run wakes nobody else.
 #
 # Usage: ci-watch.sh <owner/repo> <N> [<sha>]
+#        ci-watch.sh <owner/repo> --run <run-id>   (one workflow run, e.g. a workflow_dispatch
+#                                                   evidence build; exits with its conclusion)
 #   <sha>  the head the agent reported (full or a prefix of 7+). When the PR's head is or
 #          becomes another commit, the watch stops with "stale-head": review the new report.
 #
@@ -17,24 +19,33 @@
 #   ci-watch: <repo>#<N> <sha7> timeout after <m>m: pending <checks>    4
 #   ci-watch: <repo>#<N> <sha7> no-checks after <m>m                    5
 #   ci-watch: <repo>#<N> <state> (not open)                              6
+# Run mode prints `<repo> run <id>` where PR mode prints `<repo>#<N>`; no stale-head, not-open
+# or no-checks there (a run id is fixed to one commit); codes 0, 1, 2, 4 as above.
+# Infra failures: a failed or cancelled run whose jobs have no failed step except post steps
+# (or that is cancelled with every step green) is not the code's fault. It is rerun once
+# (`gh run rerun --failed`) and watched again; a second one ends red as "red: infra ...".
+# On red the failing job/step and the last 30 log lines (escapes stripped) are printed BEFORE
+# the last line. A skipped check is no proof (the reviewer checks the test count).
 # Environment: CI_WATCH_DEADLINE (seconds, default 5400), CI_WATCH_INTERVAL (default 30),
 # CI_WATCH_NOCHECKS (seconds to wait for a first check, default 900), COORDINATOR_GH (gh binary).
 # Needs python3.
 set -euo pipefail
 
-usage() { sed -n '6,8p' "$0" | sed 's/^# //' >&2; exit 2; }
-repo="${1:-}"; num="${2:-}"; sha="${3:-}"
+usage() { sed -n '6,9p' "$0" | sed 's/^# //' >&2; exit 2; }
+repo="${1:-}"; mode=pr
+if [[ "${2:-}" == "--run" ]]; then mode=run; num="${3:-}"; sha=""; [[ $# -eq 3 ]] || usage
+else num="${2:-}"; sha="${3:-}"; fi
 [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ && "$num" =~ ^[0-9]+$ ]] || usage
 [[ -z "$sha" || "$sha" =~ ^[0-9a-fA-F]{7,40}$ ]] || usage
 command -v python3 >/dev/null 2>&1 || { echo "ci-watch: $repo#$num error: python3 missing"; exit 2; }
 
-exec python3 -I - "${COORDINATOR_GH:-gh}" "$repo" "$num" "$sha" \
+exec python3 -I - "${COORDINATOR_GH:-gh}" "$repo" "$num" "$sha" "$mode" \
   "${CI_WATCH_DEADLINE:-5400}" "${CI_WATCH_INTERVAL:-30}" "${CI_WATCH_NOCHECKS:-900}" <<'PY'
-import json, subprocess, sys, time
-gh, repo, num, want, deadline, interval, nochecks = sys.argv[1:8]
+import json, re, subprocess, sys, time
+gh, repo, num, want, mode, deadline, interval, nochecks = sys.argv[1:9]
 deadline, interval, nochecks = float(deadline), float(interval), float(nochecks)
 want = want.lower()
-ref = f"{repo}#{num}"
+ref = f"{repo} run {num}" if mode == "run" else f"{repo}#{num}"
 start = time.monotonic()
 
 def mins():
@@ -50,6 +61,26 @@ def run(args):
     except (OSError, subprocess.TimeoutExpired) as e:
         return None, str(e)
     return p, (p.stderr or p.stdout).strip()
+
+errors = 0
+while mode == "run":
+    info = run_info(num)
+    if info is None:
+        errors += 1
+        if errors >= 3:
+            done(2, "error: gh run view failed")
+    else:
+        errors = 0
+        head = (info.get("headSha") or "").lower()
+        if info.get("status") == "completed":
+            if info.get("conclusion") in ("success", "skipped", "neutral"):
+                done(0, f"{head[:7]} green ({mins()})")
+            r = red_or_rerun(num, head)
+            if r is not True:
+                done(1, f"{head[:7]} red: {r}")
+        elif time.monotonic() - start >= deadline:
+            done(4, f"{head[:7]} timeout after {mins()}: pending {info.get('status', '?')}")
+    time.sleep(interval)
 
 errors = 0
 while True:
@@ -85,9 +116,17 @@ while True:
         else:
             pending = [c["name"] for c in checks if c.get("bucket") == "pending"]
             failed = [c for c in checks if c.get("bucket") in ("fail", "cancel")]
-            if failed:  # a failed check is final: report it without waiting for the rest
+            if failed:  # a failed check is final (bar one infra rerun): do not wait for the rest
                 names = ", ".join(c["name"] for c in failed)
                 more = f" ({len(pending)} still pending)" if pending else ""
+                m = re.search(r"/actions/runs/(\d+)", failed[0].get("link", ""))
+                if m:
+                    r = red_or_rerun(m.group(1), head)
+                    if r is True:
+                        time.sleep(interval)
+                        continue
+                    if r.startswith("infra"):
+                        names = f"{names} [{r}]"
                 done(1, f"{head[:7]} red: {names}{more} {failed[0].get('link', '')}".rstrip())
             if checks and not pending:
                 done(0, f"{head[:7]} green ({len(checks)} checks, {mins()})")
