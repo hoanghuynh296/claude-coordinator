@@ -203,6 +203,56 @@ out="$(HANDOVER_MAX_CHARS=20000 bash "$scripts/ledger-lint.sh" "$w/h2" 2>&1)"
 fresh h3; for i in $(seq 1 150); do echo "- line $i" >> "$w/h3/coordination/handover/web.md"; done
 expect_lint "handover at 150 lines is clean" ok "$w/h3" "1 warning(s)"
 
+# "Reviews due" in ROADMAP.md (#109): warnings only. "1 warning(s)" is the unfilled profile alone.
+past="$(days_ago 5)"; today="$(days_ago 0)"; future="$(days_ago -30)"
+rows() { # dir row... : a fresh ledger whose Reviews due table holds these rows
+  local d="$1"; shift; fresh "$d"
+  python3 -I - "$w/$d/coordination/ROADMAP.md" "$@" <<'PY'
+import re, sys
+p = sys.argv[1]; s = open(p, encoding="utf-8").read()
+s, n = re.subn(r"(?m)^\| <unit>: <group> .*$", lambda m: "\n".join(sys.argv[2:]), s)
+assert n == 1, "the template has no Reviews due row"
+open(p, "w", encoding="utf-8").write(s)
+PY
+}
+fresh r0
+expect_lint "reviews: the fresh template gives no review warning" ok "$w/r0" "1 warning(s)"
+rows r1 "| web: Filters v1.2.0 | faster search | none | $future |" "| web: Export v1.3.0 | asked twice | exports per week | $today |"
+expect_lint "reviews: complete rows, measure none, due today: clean" ok "$w/r1" "1 warning(s)"
+rows r2 "| web: Filters v1.2.0 | faster search | \`none\` | $past |"
+expect_lint "reviews: past its date is a warning" ok "$w/r2" "review of 'web: Filters v1.2.0' was due $past (5 days ago)"
+rows r3 "| web: Filters |  | - | $future |"
+expect_lint "reviews: missing fields are one warning" ok "$w/r3" "without its why, measure (write"
+expect_lint "reviews: one warning for that row" ok "$w/r3" "2 warning(s)"
+rows r4 "| none | none | none | none |"
+expect_lint "reviews: none is allowed for the measure only" ok "$w/r4" "without its group, why, review date (write"
+rows r5 "| web: Filters | faster | <how it is judged, or none> |"
+expect_lint "reviews: an unfilled cell and a short row" ok "$w/r5" "without its measure, review date (write"
+n=0
+for bad in "next month" "2026-02-30" "31/12/2026" "2026-1-5" "20261231" "$past $future"; do
+  n=$((n+1)); rows "r6$n" "| web: Filters | faster | none | $bad |"
+  expect_lint "reviews: unreadable date '$bad' is a warning" ok "$w/r6$n" "review date '$bad' is not readable"
+done
+rows r51 "| <unit>: <group> v<X.Y.Z> | faster | <https://example.com/board> | $past |"
+expect_lint "reviews: a half-filled template row warns; a link is a measure" ok "$w/r51" "without its group (write"
+rows r7 "| web: Filters | a \\| b | none | $past, after the pilot"
+expect_lint "reviews: escaped pipe, words after the date, no closing pipe" ok "$w/r7" "was due $past"
+rows r8 "|  |  |  |  |"
+expect_lint "reviews: an empty row is ignored" ok "$w/r8" "1 warning(s)"
+rows r9 "| web: Filters |  | none | $past |" "| web: Export | asked | none | soon |"
+expect_lint "reviews: every warning at once is no error" ok "$w/r9" "0 error(s), 4 warning(s)"
+fresh r10; printf '## reviews DUE (web)\n### web\n| Review date | Group | Measure | Why |\n|:--|---|---|--:|\n| %s | Filters | none | faster |\n## Later\n| x | | | |\n' "$past" >> "$w/r10/coordination/ROADMAP.md"
+expect_lint "reviews: columns by name, any order" ok "$w/r10" "review of 'Filters' was due"
+expect_lint "reviews: rows of other sections are not read" ok "$w/r10" "2 warning(s)"
+fresh r11; printf '## Reviews due\n```\n| web | | | soon |\n```\n' >> "$w/r11/coordination/ROADMAP.md"
+expect_lint "reviews: a code block is ignored" ok "$w/r11" "1 warning(s)"
+# the old form: a ROADMAP without the table; the exit code is that of the rest of the ledger
+fresh r12; sed -i.bak '/^## Reviews due/,/^## Verification debt/{/^## Verification debt/!d;}' "$w/r12/coordination/ROADMAP.md"; rm "$w/r12/coordination/ROADMAP.md.bak"
+if grep -q 'Reviews due' "$w/r12/coordination/ROADMAP.md"; then failn=$((failn+1)); echo "FAIL the old form still has the table"; fi
+expect_lint "reviews: a ledger without the table is clean" ok "$w/r12" "0 error(s), 1 warning(s)"
+echo "Waits on C-778." >> "$w/r12/COORDINATION.md"
+expect_lint "reviews: without the table, errors still fail" fail "$w/r12" "1 error(s), 1 warning(s)"
+
 [[ -n "${KEEP:-}" ]] || rm -rf "${w:?}"
 echo "passed $pass, failed $failn"
 [[ $failn -eq 0 ]]

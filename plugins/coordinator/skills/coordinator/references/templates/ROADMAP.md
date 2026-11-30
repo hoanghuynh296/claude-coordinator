@@ -24,12 +24,22 @@ group or a patch batch group.
 ### <unit>
 
 #### Group <name> → v<X.Y.Z> (large|small)
+Why: <large only: the reason it exists>. Measure: <how it will be judged, or none>
 Blocked by debt: <verification debt rows that must clear first, or nothing>
 1. <owner/repo#N title> <(blocked on: ...)>
 2. <owner/repo#N title>
 
 #### Group <next name> → v<X.Y.Z> (large|small)
 1. <owner/repo#N title>
+
+## Reviews due
+
+Released large groups, to be looked at again: did it do what it was for? Added at release,
+deleted by the coordinator once reviewed. Measure may be `none`; review date is YYYY-MM-DD.
+
+| Group | Why | Measure | Review date |
+|---|---|---|---|
+| <unit>: <group> v<X.Y.Z> | <why it exists> | <how it is judged, or none> | <YYYY-MM-DD> |
 
 ## Verification debt
 

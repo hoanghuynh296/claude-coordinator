@@ -30,6 +30,9 @@
 #     feature work in that unit until the open release group is split or finished
 #   - a release group heading ("Group <name> → vX.Y.Z") in ROADMAP.md has no "(large)" or "(small)" size;
 #     other headings that start with "Group" are ignored
+#   - a row of the "Reviews due" table in ROADMAP.md is past its review date, misses a field
+#     (group, why, measure, review date; only the measure may be "none") or has no readable date
+#     (exactly one YYYY-MM-DD). A ROADMAP without the table, and the unfilled template row, are fine.
 # Release groups are optional: a profile with the old "Integration limit" column and a ROADMAP
 # without group headings stay valid (no error, no warning).
 #
@@ -271,6 +274,58 @@ if roadmap is not None:
         if re.match(r"\s*#+\s*Group\s+\S.*(→|->)\s*v?\d", line) and not re.search(r"\((large|small)\)", line):
             warn(f"coordination/ROADMAP.md:{i}: a release group heading needs its size: "
                  "Group <name> → vX.Y.Z (large|small)")
+
+    # "Reviews due": released large groups to look at again. Warnings only.
+    fields = ["group", "why", "measure", "review date"]
+    names = {"group": "group", "why": "why|reason", "measure": "measure", "review date": "date|review"}
+    default = {"group": 0, "why": 1, "measure": 2, "review date": 3}
+    def cells_of(line):
+        row = re.sub(r"^\||(?<!\\)\|$", "", line.strip())
+        return [c.strip().strip("`*_ ") for c in re.split(r"(?<!\\)\|", row)]
+    def is_rule(line):
+        return bool(re.match(r"\s*\|[\s:|-]*-[\s:|-]*$", line))
+    def unfilled(cell):  # empty, or only template fields: "<unit>: <group> v<X.Y.Z>"
+        return bool(re.fullmatch(r"[\s:v]*", re.sub(r"<(?![a-z]+://)[A-Za-z][^<>]*>", "", cell)))
+    level, fence, cols = 0, False, default
+    for i, line in enumerate(roadmap, 1):
+        if re.match(r"\s*(```|~~~)", line):
+            fence = not fence
+        if fence:
+            continue
+        h = re.match(r"\s*(#+)\s*(.*)", line)
+        if h:
+            if re.match(r"reviews due\b", h.group(2), re.I):
+                level, cols = len(h.group(1)), default
+            elif len(h.group(1)) <= level:
+                level = 0
+            continue
+        if not level or not re.match(r"\s*\|", line) or is_rule(line):
+            continue
+        cells = cells_of(line)
+        if i < len(roadmap) and is_rule(roadmap[i]):  # the header row: columns by name, any order
+            found = {f: next((n for n, c in enumerate(cells) if re.search(names[f], c, re.I)), None) for f in fields}
+            cols = found if any(n is not None for n in found.values()) else default
+            continue
+        if all(unfilled(c) for c in cells):
+            continue  # an empty row, or the template's
+        val = {f: cells[cols[f]] if cols[f] is not None and cols[f] < len(cells) else "" for f in fields}
+        missing = [f for f in fields if unfilled(val[f]) or re.fullmatch(r"[-–—?]+|tbd|todo|n/a", val[f], re.I)
+                   or (f != "measure" and val[f].lower() == "none")]
+        if missing:
+            warn(f"coordination/ROADMAP.md:{i}: a review row without its {', '.join(missing)} "
+                 "(write none only for the measure)")
+        if "review date" in missing:
+            continue
+        dates = re.findall(r"(?<![\w-])[0-9]{4}-[0-9]{2}-[0-9]{2}(?![\w-])", val["review date"])
+        try:
+            due = datetime.date.fromisoformat(dates[0]) if len(dates) == 1 else None
+        except ValueError:
+            due = None
+        if due is None:
+            warn(f"coordination/ROADMAP.md:{i}: review date '{val['review date']}' is not readable (one YYYY-MM-DD)")
+        elif due < datetime.date.today():
+            warn(f"coordination/ROADMAP.md:{i}: review of '{val['group']}' was due {due} "
+                 f"({(datetime.date.today() - due).days} days ago); review it, then delete the row or set a new date")
 
 for w in warnings:
     print(f"warning: {w}")

@@ -264,6 +264,15 @@ lane jobs; run it locally with the template path when a change touches `bootstra
 ## Changes
 
 - **Unreleased**
+  - "Reviews due" (#109): a large release group says `Why:` and `Measure:` and, when released,
+    becomes a row of the ROADMAP's new "Reviews due" table (group, why, measure or `none`,
+    review date) instead of being deleted (`milestone-close.md` step 7). `ledger-lint.sh` warns,
+    never fails, about a row past its date, with a missing field or with an unreadable date. The
+    coordinator reviews such rows itself (`audit.md` step 3, `status.md`) and asks the owner only to
+    drop or redirect something. **Upgrade (each ledger):** re-run `install-guards.sh <ledger-dir>`
+    (the pre-commit hook runs a copy of the lint). Optional: add the table from the ROADMAP template
+    now; the next release of a large group adds it. A ROADMAP without it stays valid.
+- **Unreleased**
   - Lean tools, where they apply (#91): a desktop worktree session reads project settings from the
     main checkout's root, a CLI session from its worktree, so on the desktop the set needs a main
     checkout that holds it. `disableClaudeAiConnectors` has no effect in desktop sessions and
