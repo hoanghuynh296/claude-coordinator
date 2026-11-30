@@ -113,6 +113,16 @@ ag "stall-notice: stalled worker (not in the ledger) -> {}" stall-notice.sh '{}'
 COORDINATOR_STALL_EVERY=0 ag "stall-notice: stalled worker of an in-progress issue -> injectSteps ASK" stall-notice.sh '~{"injectSteps":[{"systemMessage":{"systemMessage":"Stall check: ASK stall-unit claude/7-x' "$(pre_kn ag-stall2)"
 COORDINATOR_STALL_EVERY=0 ag "stall-notice: asked already -> {}" stall-notice.sh '{}' "$(pre_kn ag-stall2)"
 
+echo "--- PreInvocation: agent-soft-reminder.sh (agent-soft-reminder-test.sh has the full cases)"
+mkdir -p "$w/brain/ag-agent/.system_generated/logs"
+printf '{"type":"USER_INPUT","content":"Your coordinator is the session **Coordinator: Demo**."}\n{"type":"PLANNER_RESPONSE","input_tokens":260000}\n' >"$w/brain/ag-agent/.system_generated/logs/transcript.jsonl"
+softp() { printf '{"conversationId":"%s","cwd":"%s","hookEventName":"PreInvocation"}' "$1" "$U"; }
+ag "agent-soft-reminder: unit not opted in -> {}"  agent-soft-reminder.sh '{}' "$(softp ag-agent)"
+git -C "$U" config coordinator.reportTo "Coordinator: Demo"
+ag "agent-soft-reminder: coordinator -> {}"        agent-soft-reminder.sh '{}' "$(softp ag-coord)"
+ag "agent-soft-reminder: agent past soft -> injectSteps" agent-soft-reminder.sh '~{"injectSteps":[{"systemMessage":{"systemMessage":"Agent at 260k / soft 250k' "$(softp ag-agent)"
+git -C "$U" config --unset coordinator.reportTo
+
 echo "--- PostToolUse run_command: merge-reminder.sh (silent on Antigravity, records the merge)"
 cmd() { printf '{"conversationId":"%s","cwd":"%s","hookEventName":"PostToolUse","toolCall":{"id":"t","name":"run_command","args":{"CommandLine":"%s"}}}' "$1" "$w" "$2"; }
 ag "merge-reminder: merge -> {} (documented silence)" merge-reminder.sh '{}' "$(cmd ag-coord 'gh pr merge 12 -R o/r --merge')"

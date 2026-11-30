@@ -137,7 +137,10 @@ opened or steered by the owner and end with the coordinator's session.
   --profile <ledger>` applies the role's pair, `--role coordinator` forces the coordinator's;
   each line names the threshold it used). Context is measured, never self-reported: the
   rotation guard hook measures the coordinator's on every owner turn, and `review-merge.md`
-  step 9 measures an agent's before its Next. Past **soft**: send no new issue; the session
+  step 9 measures an agent's before its Next. In a unit turned on with `install-guards.sh
+  --agent`, the agent soft reminder hook also tells an agent past soft or hard what rule 12 of its
+  brief asks: one line, at most once per turn, again only after 50k more, never a block
+  (`UNVERIFIED` on Antigravity). Past **soft**: send no new issue; the session
   finishes its current issue (PR, gate green), writes its handover and is replaced. Past
   **hard**: it stops at the next safe point (commit, push), writes a full handover, reports
   "blocked: rotate". Never stop a session mid-task at soft: a fresh one re-reads everything.
