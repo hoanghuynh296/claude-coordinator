@@ -30,7 +30,11 @@ working day, before every handover, and whenever the ledger feels wrong.
 5. **Backlog depth:** every unit has at least its next two items as issues, or its list says
    "nothing planned".
 6. **Verification debt:** every `UNVERIFIED` in recent merge notes has a row; rows a release
-   has covered are removed.
+   has covered are removed. Fill in `Unit`, `Since` (the date it was merged `UNVERIFIED`) and
+   `Waits on` (agent, owner, money, device, deploy) where one is empty. Rows that wait on
+   `agent` go first in the unit's backlog: an issue (one can take several rows) in the open
+   group, named in the row. The lint warns about those older than 14 days. Nothing blocks on
+   it: other work is still handed out.
 7. **Delegations:** every entry under "Active delegations" has a date and is still valid;
    delete the rest.
 8. **Decisions:** anything decided since the last audit has a row in `DECISIONS.md`; units a
