@@ -36,6 +36,8 @@ moving text, and hooks and scripts (they have tests). Unsure whether it is a new
 7. Not clear yet (less than 75 points either way, or a case that went different ways)? Prepare a
    second folder with more runs (`--runs 2`, `--cases 1,3` for only the unclear ones), and score
    both folders together. Stop at 24 runs in total.
+   Both arms pass everything: more runs show nothing. Either the rule is not needed, or the cases
+   are too easy; sharpen them once (a new try), then take the verdict.
 8. Put `results.md` in the trial's folder: the printed table, date, model and effort, commit, runs
    per case, what you corrected by hand, and what the trial could not show. Keep the answers out of git.
 
@@ -52,9 +54,10 @@ let the rule in unmeasured, and the PR then says `UNVERIFIED`. Never answer the 
 **Limits.** A trial asks one fresh session what it would do. It does not show a rule fading late in
 a long session, or behaviour over several turns. A rule whose whole point is that: say
 `UNVERIFIED: <why no trial shows it>` in the PR; the coordinator decides.
-A rule already in the kit that proves useless is reported as an issue, not removed in that PR.
+A rule already in the kit that proves useless is reported to the coordinator, not removed in that PR.
 
-**Cost.** Subagents run on the plan's limits: 8 to 24 short runs per trial. Anything billed beyond
+**Cost.** Subagents run on the plan's limits: 8 to 24 short runs per trial,
+about 63k tokens each in the worked example (nearly all of it the subagent's start-up context). Anything billed beyond
 the plan (an API key, extra usage, paid credits) is asked first: the owner decides. CI never runs
 trials.
 
@@ -62,4 +65,4 @@ trials.
 
 | Rule | Where it lives | Result |
 |---|---|---|
-| [push-checks-pr-state](push-checks-pr-state/results.md) (worked example, an existing rule) | `unit-brief.md` rule 3 | not measured yet |
+| [push-checks-pr-state](push-checks-pr-state/results.md) (worked example, an existing rule) | `unit-brief.md` rule 3 | no difference (16 runs, 2 tries); reported, kept |
