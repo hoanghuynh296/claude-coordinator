@@ -75,7 +75,8 @@ Review and merge the named pull request. Read the unit's row and the
    `Owner approves merges into:` names (ask the owner once, then add `--owner-approved`; any
    other merge needs no owner question). Otherwise it merges with the profile's method,
    `--delete-branch` and `--match-head-commit`, closes the linked issues when the base is not the
-   default branch, records the PR as pending its Next (so the Stop guard holds the turn on both
+   default branch (`closingIssuesReferences` is empty there, so it also reads `Closes` / `Fixes` /
+   `Resolves #N` from the PR body, outside code), records the PR as pending its Next (so the Stop guard holds the turn on both
    runtimes), and for a `per-issue` author prints the session to archive and removes its
    worktree as below. It prints at most 6 lines, among them the exact
    `PR #<n> merged. Next: <text>` to send in step 9 (`--next`, default `done`): decide the Next
@@ -86,7 +87,7 @@ Review and merge the named pull request. Read the unit's row and the
    head moved after what you reviewed. With `--auto` the merge may only be queued: the hook records the PR only once it
    is MERGED, so see step 9.
    - **Close the linked issue** (`merge-pr.sh` does it). "Closes #N" fires only when a PR merges into the default
-     branch, so after merging into an integration branch other than it (`develop`) run
+     branch (and `closingIssuesReferences` is empty off it), so after merging into an integration branch other than it (`develop`) run
      `gh issue close <N> --repo <repo> --comment "Merged in #<n>"`. Release PRs
      (`release/*`), back-merge PRs (`backmerge/*`) and PRs you opened yourself get no `Next:`
      message: the Next guard skips heads `release/*`, `backmerge/*` and `coordinator/*`, so name

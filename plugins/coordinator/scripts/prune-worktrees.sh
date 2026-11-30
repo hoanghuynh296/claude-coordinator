@@ -9,7 +9,10 @@
 # that is itself such a directory is checked alone) and removes it only when ALL of these hold:
 #   1. it is a registered, unlocked git worktree (a stray folder is reported, never deleted);
 #   2. nothing in it was modified for N hours (default 6): files in the worktree (skipping
-#      .git, node_modules) and its HEAD, index and reflog in the git dir;
+#      .git, node_modules and, at any depth, the generated folders .venv and .next unless they
+#      hold a nested `.git`) and its HEAD, index and reflog in the git dir. A tree that cannot
+#      be read in full is kept. So a running dev server (writes to .next) no longer keeps its
+#      worktree recent: `git worktree lock` a preview worktree;
 #   3. `git status --porcelain --untracked-files=all` is empty, or every line is a path that
 #      matches a --discard glob (bash pattern; `*` also matches `/`);
 #   4. HEAD is contained in a remote-tracking branch (`git branch -r --contains HEAD`);
@@ -119,15 +122,35 @@ size_kb() { du -sk "$1" 2>/dev/null | awk '{print $1+0}'; }
 human() { awk -v k="$1" 'BEGIN { if (k >= 1048576) printf "%.1f GB", k/1048576; else printf "%.0f MB", k/1024 }'; }
 keep() { kept=$((kept+1)); echo "KEEP $1: $2"; }
 
-# Prints the first path modified in the last N minutes, empty if none.
+# Prints the first path modified in the last N minutes, empty if none. Returns 1, with the
+# reason printed, when part of the tree could not be read: the caller keeps the worktree.
+# Generated folders (.venv, .next) are skipped unless they hold a `.git` entry (a nested clone
+# or worktree, whose files may be work): then everything in them counts. `find .` from inside,
+# so a worktree that is itself named like a skipped folder is still checked.
 recent_change() { # dir gitdir minutes
-  local d="$1" g="$2" m="$3" f
+  local d="$1" g="$2" m="$3" f list p n
   [[ "$m" -gt 0 ]] || return 0   # --min-age-hours 0: no age check
-  f="$(find "$d" \( -name .git -o -name node_modules \) -prune -o -mmin "-$m" -print 2>/dev/null | head -1)"
-  if [[ -z "$f" && -n "$g" ]]; then
-    f="$(find "$g/HEAD" "$g/index" "$g/logs/HEAD" -mmin "-$m" -print 2>/dev/null | head -1)"
-  fi
-  printf '%s' "$f"
+  # No pipes: the exit code of each find is its read errors.
+  f="$(cd "$d" 2>/dev/null && find . \( -name .git -o -name node_modules -o -type d \( -name .venv -o -name .next \) \) -prune \
+         -o -mmin "-$m" -print -quit 2>/dev/null)" || { printf 'cannot read all of it'; return 1; }
+  if [[ -n "$f" ]]; then printf '%s' "$d/${f#./}"; return 0; fi
+  list="$(cd "$d" 2>/dev/null && find . \( -name .git -o -name node_modules \) -prune \
+            -o -type d \( -name .venv -o -name .next \) -print -prune 2>/dev/null)" \
+    || { printf 'cannot read all of it'; return 1; }
+  while IFS= read -r p; do
+    [[ -n "$p" ]] || continue
+    n="$(cd "$d" && find "$p" -name .git -print -quit 2>/dev/null)" \
+      || { printf 'cannot read all of %s' "${p#./}"; return 1; }
+    [[ -n "$n" ]] || continue
+    f="$(cd "$d" && find "$p" -mmin "-$m" -print -quit 2>/dev/null)" \
+      || { printf 'cannot read all of %s' "${p#./}"; return 1; }
+    if [[ -n "$f" ]]; then printf '%s' "$d/${f#./}"; return 0; fi
+  done <<<"$list"
+  for p in HEAD index logs/HEAD; do
+    [[ -n "$g" && -e "$g/$p" ]] || continue
+    f="$(find "$g/$p" -mmin "-$m" -print 2>/dev/null)" || { printf 'cannot read %s' "$g/$p"; return 1; }
+    if [[ -n "$f" ]]; then printf '%s' "$f"; return 0; fi
+  done
 }
 
 matches_discard() { # path
@@ -177,8 +200,9 @@ check_one() { # worktree dir (resolved)
 
   # 2. Old enough (checked before any git command that could touch the index).
   gitdir="$(git -C "$d" rev-parse --absolute-git-dir 2>/dev/null)" || gitdir=""
-  p="$(recent_change "$d" "$gitdir" $((min_age_hours * 60)))"
-  if [[ -n "$p" ]]; then p="${p#$d}"; p="${p#/}"; keep "$d" "modified in the last ${min_age_hours}h (${p:-.})"; return; fi
+  p="$(recent_change "$d" "$gitdir" $((min_age_hours * 60)))" \
+    || { keep "$d" "age check failed ($p)"; return; }
+  if [[ -n "$p" ]]; then p="${p#"$d"}"; p="${p#/}"; keep "$d" "modified in the last ${min_age_hours}h (${p:-.})"; return; fi
 
   # 3. Clean, or only changes the caller allowed to discard.
   st="$(git -C "$d" --no-optional-locks status --porcelain --untracked-files=all 2>/dev/null)" \

@@ -27,6 +27,10 @@ is for each unit, who performs it, and which checks come first.
      skips it). Merge the release PR with a **merge commit, never a squash** (a squash makes
      later back-merges diverge). Tag the merge commit, then the back-merge (step 6). A repo
      released by tag only: tag the integration branch and publish.
+   - Deploy (when the profile's "Deploy" section has one): only after the owner approved the
+     release. The deployer is the product's coordinator unless the profile names another. Run the
+     smoke; a red smoke stops and reports to the owner, with no automatic rollback (rollback is the
+     owner's call unless the profile says otherwise).
    - owner-released unit: prepare it and ask the owner. Do not merge it yourself unless the
      owner delegated this release in this session; a delegation is written into
      `COORDINATION.md` with its date and deleted afterwards.

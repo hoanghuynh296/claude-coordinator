@@ -206,7 +206,7 @@ id and must register again.
 | `stall-check.sh <unit dir>... [--ledger <dir>] [--minutes N] [--quiet] [--dry-run]` | worker stall check (`audit.md` step 15): per work-branch worktree with uncommitted or unpushed work, no work (files, index, HEAD) and no report (`report-sent.sh`) for N minutes (default 30), and with `--ledger` the branch's leading number an open issue (not `PR #N`, not a run of numbers before `merged`, not `then #N`) in its own unit's "In progress" cell (unit = the repo's folder or origin name, or the PROFILE.md "Repo / path" cell, in the ledger or `coordination/`: owner/repo or paths relative to the ledger); untracked symlinks are no work: `ASK` the first time, `OWNER` 30 minutes after an unanswered ask, then `ESCALATED`; `WAITING` in between. Remembered in `~/.claude/coordinator/stall/`, cleared once the worker works or reports. Read-only on the repos, no network |
 | `ag-install.sh [--tag vX.Y.Z] [--dir] [--link] [--dry-run] \| --check` | point Antigravity at a release: a clone checked out at the newest (or the given) tag, `~/.gemini/config/plugins/coordinator` linked to it; `--check` reports `ok` or `STALE` and changes nothing (see "Antigravity" above) |
 | `register.sh <session> <ledger> [unit...] [--allow glob]... [--allow-none] [--no-guard]` | register or `--unregister` a coordinator session |
-| `prune-worktrees.sh <root>... (--sessions <file> \| --no-session-check) [--apply] [--min-age-hours N] [--discard <glob>]...` | remove finished agent worktrees (`.claude/worktrees/*`) under the roots: only a registered, unlocked worktree with no change for N hours (default 6), a clean `git status` (or only changes matching `--discard`), HEAD in a remote branch, and (`--sessions`: the `list_sessions` JSON) no live session in it or on its branch and no open PR for its branch (`gh`; a failed lookup keeps it). `git worktree remove`, branches kept, stray folders reported and kept; prints the space freed. Dry run unless `--apply` |
+| `prune-worktrees.sh <root>... (--sessions <file> \| --no-session-check) [--apply] [--min-age-hours N] [--discard <glob>]...` | remove finished agent worktrees (`.claude/worktrees/*`) under the roots: only a registered, unlocked worktree with no change for N hours (default 6; `.git`, `node_modules`, `.venv`, `.next` do not count, the last two unless they hold a nested `.git`), a clean `git status` (or only changes matching `--discard`), HEAD in a remote branch, and (`--sessions`: the `list_sessions` JSON) no live session in it or on its branch and no open PR for its branch (`gh`; a failed lookup keeps it). `git worktree remove`, branches kept, stray folders reported and kept; prints the space freed. Dry run unless `--apply` |
 | `check-context.sh [--role coordinator\|agent] [--profile PROFILE.md\|ledger] [--soft N] [--hard N] [--window N] [--porcelain] [session...]` | context size per session from its transcript, with the threshold it used and a level: `334k / soft 300k: SOFT`. `ok`, `SOFT` (finish the current issue, then rotate) or `HARD` (rotate now). Role: a session titled `Coordinator: …` is a coordinator (soft 300k, hard 450k), any other an agent (250k / 400k); `--role` (or `--coordinator`) sets it for all. `--profile` reads the thresholds from the ledger's PROFILE Budgets (values it does not give keep the defaults). `SOFT_AT`, `HARD_AT` (agents only), then `--soft`, `--hard` (everyone) win over both. `--window` / `CONTEXT_WINDOW` caps soft at 50% and hard at 75% of the context window; one run per model group. `--porcelain`: `<session> <tokens> <soft> <hard> <level>` per session, for scripts |
 | `token-report.py <transcript dir \| session.jsonl> [--top N] [--json]` | where a session and its subagents spent tokens: calls, input, cache writes and reads, output, a weighted share, tool calls by tool, largest tool results; read-only (procedure `token-audit.md`) |
 | `process-report.py fetch \| report ...` | one window of one product repo: cost per issue (or not attributable, with the reason), share above 250k, model and real effort per session, review rounds and hand-written size per PR; numbers and ids only (`procedures/token-audit.md`, "Process baseline") |
@@ -264,11 +264,25 @@ lane jobs; run it locally with the template path when a change touches `bootstra
 ## Changes
 
 - **Unreleased**
+  - `merge-pr.sh` closes the linked issues after a merge into a non-default base (#90):
+    `closingIssuesReferences` is empty there, so it also reads the PR body for `close[sd]`,
+    `fix(es|ed)` and `resolve[sd]` with `#N` or `owner/repo#N` (several per body; not in code
+    blocks or inline code; `Refs #N` closes nothing), each issue once. **Upgrade:** none.
+  - Who deploys (#93): the product's coordinator deploys, after the owner approved the release; a
+    red smoke stops and reports, with no automatic rollback; a profile may name another deployer.
+    `profile.md` section 9, the PROFILE template, `milestone-close.md` and `roles.md` agree.
+    **Upgrade (each profile):** check section 9 "Deploy": a line "The coordinator never deploys"
+    is out of date; name who deploys and who decides a rollback.
   - `process-report.py` measures the agent process per issue and per PR, for a baseline before a
     process change (#92): cost per issue, share above 250k context, model and real effort from the
     transcript, review rounds, PR size. It counts a forked session's copied messages once and skips
     the assistant copies in `api-request-blob` rows. `token-report.py` is unchanged. Test
     `process-report-test.sh`. **Upgrade:** none.
+  - `prune-worktrees.sh`: fresh writes in `.venv` and `.next` no longer keep a finished worktree
+    (#44), unless the folder holds a nested `.git`; a tree that cannot be read in full is kept, and a
+    worktree named like a skipped folder still gets its age check. The unit brief, `oneoff-builder` and the UI pack say draft shots go outside the
+    worktree. **Upgrade:** a running dev server no longer keeps its worktree: `git worktree lock` a
+    preview that must stay.
 
 - **0.14.0** (2026-11-29): coordinator cost, and upgrades and parity, in one release (the release
   groups "Coordinator cost" and "Upgrades and parity"; there is no 0.13.0). To upgrade a project,
