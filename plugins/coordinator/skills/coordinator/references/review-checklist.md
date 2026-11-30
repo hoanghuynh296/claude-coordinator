@@ -7,6 +7,7 @@ packs the project's profile lists (`packs/*.md`).
 ## Evidence
 - The unit's gate is green, and you saw the evidence yourself: the CI run for this head
   commit, or the command output. A report that says "tests pass" is not evidence.
+- Skipped tests are not green: the test count in the run matches what the change should run.
 - Every check the gate does not cover is named, and either done or marked `UNVERIFIED`.
 - New claims in docs or comments ("matches the vendor output", "safe on existing data") have
   something behind them: a test, a run id, a citation.

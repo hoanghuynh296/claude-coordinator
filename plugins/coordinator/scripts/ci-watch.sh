@@ -62,6 +62,69 @@ def run(args):
         return None, str(e)
     return p, (p.stderr or p.stdout).strip()
 
+BAD = ("failure", "cancelled", "timed_out", "startup_failure")
+ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b[@-_]|[\x00-\x08\x0b-\x1f\x7f]")
+reran = set()
+
+def run_info(rid):
+    p, _ = run(["run", "view", rid, "--repo", repo, "--json", "status,conclusion,headSha,jobs"])
+    try:
+        return json.loads(p.stdout) if p and p.returncode == 0 else None
+    except ValueError:
+        return None
+
+def failing(info):
+    """(infra?, ['job / step', ...]) for a finished run that did not succeed. Infra: no failed
+    step except post steps, or the failed/cancelled job has every step green."""
+    where, infra = [], True
+    for j in info.get("jobs") or []:
+        if j.get("conclusion") in (None, "success", "skipped", "neutral"):
+            continue
+        name, steps = j.get("name", "?"), j.get("steps") or []
+        bad = [t for t in steps if t.get("conclusion") in BAD]
+        hard = [t for t in bad if not (t.get("conclusion") == "failure" and t.get("name", "").startswith("Post "))]
+        if not steps or hard:
+            infra = False
+            where.append(f"{name} / {hard[0].get('name', '?')}" if hard else name)
+        elif bad:
+            where.append(f"{name} / {bad[0].get('name', '?')}")
+        else:
+            where.append(f"{name} / (all steps green)")
+    return infra and bool(where), where
+
+def excerpt(rid):
+    p, _ = run(["run", "view", rid, "--repo", repo, "--log-failed"])
+    if p is None or p.returncode != 0 or not p.stdout.strip():
+        return
+    lines = [ANSI.sub("", l).rstrip() for l in p.stdout.splitlines()]
+    print("ci-watch: last log lines of the failed step(s):", flush=True)
+    for l in lines[-30:]:
+        print("  " + l, flush=True)
+
+def red_or_rerun(rid, info=None):
+    """Failed or cancelled run rid. Infra and not yet rerun: rerun it, return True (keep
+    watching). Otherwise print where and the log excerpt, return the red label."""
+    info = info or run_info(rid)
+    if rid in reran and info and info.get("status") != "completed":
+        return True  # the rerun is under way; the checks may still show the old failure
+    infra, where = failing(info) if info else (False, [])
+    if infra and rid not in reran:
+        p, msg = run(["run", "rerun", rid, "--repo", repo, "--failed"])
+        if p is None or p.returncode != 0:
+            done(2, f"error: infra failure but rerun failed: {msg.splitlines()[-1] if msg else 'gh run rerun'}")
+        reran.add(rid)
+        print(f"ci-watch: {ref} infra failure ({'; '.join(where)}), rerun once", flush=True)
+        for _ in range(10):  # let the run leave "completed" so the old result is not re-read
+            time.sleep(min(interval, 3))
+            i2 = run_info(rid)
+            if i2 is None or i2.get("status") != "completed":
+                break
+        return True
+    if where:
+        print(f"ci-watch: failed: {'; '.join(where)}", flush=True)
+    excerpt(rid)
+    return "infra (second time): " + "; ".join(where) if infra else ", ".join(where) or "run"
+
 errors = 0
 while mode == "run":
     info = run_info(num)
@@ -75,7 +138,7 @@ while mode == "run":
         if info.get("status") == "completed":
             if info.get("conclusion") in ("success", "skipped", "neutral"):
                 done(0, f"{head[:7]} green ({mins()})")
-            r = red_or_rerun(num, head)
+            r = red_or_rerun(num, info)
             if r is not True:
                 done(1, f"{head[:7]} red: {r}")
         elif time.monotonic() - start >= deadline:
@@ -121,7 +184,7 @@ while True:
                 more = f" ({len(pending)} still pending)" if pending else ""
                 m = re.search(r"/actions/runs/(\d+)", failed[0].get("link", ""))
                 if m:
-                    r = red_or_rerun(m.group(1), head)
+                    r = red_or_rerun(m.group(1))
                     if r is True:
                         time.sleep(interval)
                         continue
