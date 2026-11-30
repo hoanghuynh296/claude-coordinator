@@ -37,10 +37,13 @@ LONG_LIVED = r"(main|master|develop|dev|staging|production)"
 RELEASE_HEAD = r"(release/|release-v?\d|back-?merge\b)|" + LONG_LIVED + "$"  # a long-lived head: develop -> main, main -> develop
 RELEASE_TITLE = r"(chore\W{0,3})?(release:? v?\d+(\.\d|\b)|back-?merge\b.*(\bv?\d|\binto\b)|merge " + LONG_LIVED + r" into\b)"
 OPEN_PR = r"\b(?:PRs?|pull requests?)\b"
+# A repo name starts at a word start and is at most 100 characters a part: one long word is read in linear time.
 REF = (r"(?:https?://github\.com/(?P<url>[\w.-]+/[\w.-]+)/(?:issues|pull)/|"
-       r"(?:(?P<repo>[\w.-]+(?:/[\w.-]+)?)|(?<![\w/.-]))#)(?P<n>\d+)\b")
+       r"(?:(?<![\w.-])(?P<repo>[\w.-]{1,100}(?:/[\w.-]{1,100})?)|(?<![\w/.-]))#)(?P<n>\d+)\b")
 PLAIN = re.sub(r"\(\?P<\w+>", "(?:", REF)
-LIST = PLAIN + r"(?:\s*(?:,|&|\band\b|\bor\b)+\s*(?:(?:and|or)\s+)?" + PLAIN + ")*"
+NOTE = r"(?:[ \t]*\([^)\n]*\))?"  # "#1 (part 1)": a note after a number
+SEP = r"(?:\s*(?:[,&/+;]|\band\b|\bor\b)+\s*(?:(?:and|or)\s+)?|[ \t]+)"  # , & / + ; and or, or just a space
+LIST = PLAIN + NOTE + "(?:" + SEP + PLAIN.replace(r"(?<![\w/.-])", "") + NOTE + ")*"  # "#1/#2": the / is no word before #2
 KEYWORDS = r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?|part of)\b:?\s+(" + LIST + ")"
 NOT_REPO = {"pr", "prs", "issue", "issues", "request", "task", "bug"}  # "PR#10" names no repo
 
@@ -65,27 +68,36 @@ def when(ts):
 def refs_in(text, repo):
     """Issue or PR numbers of this repo in a text, in order; references to another repo are dropped."""
     out = []
-    for m in re.finditer(REF, text):
+    for m in re.finditer(REF, re.sub(r"(?<=\d)/(?=#)", " ", text)):
         name = m["url"] or (m["repo"] if (m["repo"] or "").lower() not in NOT_REPO else None)
         mine = not name or not repo or name.lower() in (repo.lower(), repo.lower().split("/")[-1])
         out += [int(m["n"])] if mine else []
     return out
 
 
+def notes_out(text):
+    return re.sub(r"\([^)\n]*\)", "", text)
+
+
 def pr_numbers(text, repo=""):
-    """The PR(s) a message is about: "PR 198", "PRs #1 and #2", "PR ready: 198", a pull URL."""
+    """The PR(s) a message is about: "PR 198", "PRs #1 and #2", "PR ready: 198", a pull URL.
+    "PR #12 of o/other" is taken as this repo's PR 12 (the repo after "of" is not read); "PR 2 of 4" is a part, none."""
     first = text.split("\n")[0]
     if re.match(r"PR ready", first):  # its link beats an issue number in front of it
         urls = [u.group(0) for u in re.finditer(r"https?://github\.com/[\w./-]+/pull/\d+", first)]
         if urls:
             return refs_in(urls[0], repo)
-        # a bare number only where a PR number stands ("PR ready: 5 fixes" is none)
-        m = re.match(r"PR ready\W*?(?<!\d)(\d{1,6})\b(?=\s*(?:$|[,;:(]|head\b|[0-9a-f]{7}))", first)
-        return [int(m.group(1))] if m else refs_in(first, repo)[:1]
+        # a bare number only where a PR number stands ("PR ready: 5 fixes" is none); then "PR 12" beats "#5" before it
+        m = re.match(r"PR ready\W*?(?<!\d)(\d{1,6})\b(?=\s*(?:$|[,;:(]|\.(?!\d)|head\b|at\s+[0-9a-f]{7}|[-\u2013\u2014]\s|[0-9a-f]{7}))", first)
+        return [int(m.group(1))] if m else explicit_prs(first, repo) or refs_in(first, repo)[:1]
+    return explicit_prs(text, repo)
+
+
+def explicit_prs(text, repo):
     for m in re.finditer(OPEN_PR + r"[\s:-]*(?:(?P<list>" + LIST + r")|#?(?P<bare>\d{1,6})\b(?!\.\d)(?!\s+of\s+[#\d]))"
                          r"|(?P<url>https?://github\.com/[\w./-]+/pull/\d+)|(?<![\w/])pull/(?P<path>\d+)", text, re.I):
         bare = m["bare"] or m["path"]  # "PR 2 of 4" is a part, not a number
-        found = [int(bare)] if bare else refs_in(m["list"] or m["url"], repo)
+        found = [int(bare)] if bare else refs_in(notes_out(m["list"] or m["url"]), repo)
         if found:
             return found
     return []
@@ -141,7 +153,7 @@ def load_prs(path, extra):
         die(e, 2)
     repo = next((p.get("repo") or "" for p in raw), "")
     for p in raw:
-        refs = set(refs_in(p["title"], repo)).union(*(refs_in(m, repo) for m in re.findall(KEYWORDS, p["body"], re.I)))
+        refs = set(refs_in(p["title"], repo)).union(*(refs_in(notes_out(m), repo) for m in re.findall(KEYWORDS, p["body"], re.I)))
         hand = sum(n for f, n in p["files"] if not rule.search(f))
         fix = re.match(r"(fix|hotfix)\b", p["title"], re.I) or re.match(r"(fix|hotfix)/", p["head"])
         out[p["number"]] = {"pr": p["number"], "head": p["head"], "merged_at": when(p["merged_at"]), "refs": refs,
@@ -301,7 +313,8 @@ def add(d, key, c):
 
 
 def rounds(at, inside):
-    """Per PR: reviewer passes and the heads reported ready. Returns (per PR, ready PRs per session, reviews of no known PR)."""
+    """Per PR: reviewer passes and the heads reported ready. Returns (per PR, ready PRs per session, reviews of no known PR,
+    "PR ready" reports with no PR number)."""
     first = lambda text: next(iter(pr_numbers(text, at.repo)), None)
     per = collections.defaultdict(lambda: {"review_rounds": 0, "ready": set(), "seen": set()})
     events = {k: (l["ts"], l["text"], None) for k, l in at.launches.items() if "reviewer" in l["type"]}
@@ -319,17 +332,19 @@ def rounds(at, inside):
         per[pr]["seen"] |= new
         again = resumed is None or re.search(r"re-?(review|check)|fixes for your", opening(text), re.I)
         per[pr]["review_rounds"] += bool(inside(ts) and (new or (again and not shas(text))))
-    sessions = collections.defaultdict(list)
+    sessions, unparsed = collections.defaultdict(list), 0
     for key, s in at.sends.items():
         head = s["text"].split("\n")[0]
         if not head.startswith("PR ready") or role_of(s["title"]) != "agent" or not inside(s["ts"]):
             continue
         pr = first(head)
+        if not pr:  # no PR number: counted in `data`, no distinct PR
+            unparsed += 1
+            continue
         sessions[s["file"].session].append(pr)
         found = re.findall(r"head\W+(?:SHA\W+)?([0-9a-f]{7})", s["text"]) or sorted(shas(head)) or sorted(shas(s["text"]))[:1]
-        if pr:
-            per[pr]["ready"].add(found[0] if found else key)
-    return per, sessions, unknown
+        per[pr]["ready"].add(found[0] if found else key)
+    return per, sessions, unknown, unparsed
 
 
 def report(a):
@@ -387,7 +402,7 @@ def report(a):
             add({0: e}, 0, c)
         else:
             add(na, (sid, why), c)
-    per, ready, unknown = rounds(at, inside)
+    per, ready, unknown, unparsed = rounds(at, inside)
     merged = [p for p in prs.values() if p["merged_at"] and inside(p["merged_at"])]
     rows = [{"pr": p["pr"], "issues": sorted(p["refs"]), "type": p["type"], "hand_lines": p["hand"], "generated_lines": p["generated"],
              "excluded": p["excluded"], "review_rounds": per[p["pr"]]["review_rounds"] if p["pr"] in per else 0,
@@ -406,7 +421,7 @@ def report(a):
     out = {"window": [a.since, a.until],
            "data": {"files": len(files), "calls": sum(s["calls"] for s in sessions.values()), "copied_calls_dropped": copies,
                     "calls_outside_window": outside, "calls_without_time": timeless,
-                    "calls_without_usage": sum(len(f.no_usage) for f in files), "synthetic": sum(len(f.synthetic) for f in files),
+                    "calls_without_usage": sum(len(f.no_usage) for f in files), "synthetic": sum(len(f.synthetic) for f in files), "ready_without_pr": unparsed,
                     "unreadable_lines": sum(f.bad for f in files), "unpriced_calls": dict(unpriced)},
            "summary": {"cost": total, "cost_on_issues": sum(e["cost"] for e in issues.values()),
                        "cost_not_attributable": sum(e["cost"] for e in na.values()), "by_role": groups,

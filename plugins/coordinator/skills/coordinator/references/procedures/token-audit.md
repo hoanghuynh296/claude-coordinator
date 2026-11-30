@@ -56,8 +56,14 @@ python3 -I <plugin>/scripts/process-report.py report ~/.claude/projects/<slug of
   several, or a title that disagrees with the branch's PR goes to "not attributable", with the
   reason. A coordinator's own cost is always there. A subagent follows the session that launched it;
   one launched by a coordinator (its Reviewer) goes to its PR's issue when that PR names exactly one,
-  else to "not attributable". References to another repo are ignored. Issues + not attributable =
-  total.
+  else to "not attributable". References to another repo are ignored ("Closes o/other#3"); a
+  "PR #12 of o/other" is taken as this repo's PR 12. Linked-issue lists may be separated by `,` `&`
+  `/` `+` `;`, "and", "or" or a space, with a note in parentheses after a number. Issues + not
+  attributable = total.
+- **Whole group**: a run over several repos' transcripts without `--prs` merges equal issue
+  numbers of different repos. Then only the by-role, over-250k and ready figures are usable; run
+  once per repo for anything per issue. A "PR ready" report with no PR number is counted in
+  `ready_without_pr` under `data`, not as a PR.
 - **Compare** issues of the same `kind` (feature or fix / hand-written lines: S to 200, M to 600,
   L to 1500, XL) and leave out those marked `partial` (work outside the window) or
   `unpriced`. `median_issue_cost_complete` does both and takes only issues with a merged PR.
