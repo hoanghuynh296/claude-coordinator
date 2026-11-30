@@ -16,7 +16,9 @@
 #      --method, else the first word after "Merge method:" in <ledger>/coordination/PROFILE.md
 #      (squash or rebase; a <placeholder> is ignored), else merge
 #   3. base is not the default branch → closes the PR's linked issues ("Closes #N" fires only on
-#      the default branch), each with the comment "Merged in <owner/repo>#<N>"
+#      the default branch): closingIssuesReferences (GitHub leaves it empty off the default branch)
+#      plus the issues the body names with close[sd] / fix(es|ed) / resolve[sd] (#N or
+#      owner/repo#N, not inside code), each once with the comment "Merged in <owner/repo>#<N>"
 #   4. records the PR as pending its Next message in the coordinator's hook state (the
 #      merge-reminder hook does not see a `gh pr merge` inside a script), so the Stop guard holds
 #      the turn until "PR #<N> merged. Next: ..." is sent. Exempt, as in the hook: heads
@@ -109,7 +111,7 @@ def run(args):
     p = subprocess.run([gh] + args, capture_output=True, text=True, timeout=60)
     return p.returncode, p.stdout, (p.stderr or p.stdout).strip().splitlines()[-1:] or [""]
 rc, out, err = run(["pr", "view", num, "-R", repo, "--json",
-                    "state,url,headRefOid,headRefName,baseRefName,author,closingIssuesReferences"])
+                    "state,url,headRefOid,headRefName,baseRefName,author,closingIssuesReferences,body"])
 if rc != 0:
     print("error gh pr view: " + err[0]); sys.exit()
 try:
@@ -150,6 +152,16 @@ for i in v.get("closingIssuesReferences") or []:
     if i.get("number"):
         issues.append(f"{ir}#{i['number']}")
 import re
+# GitHub fills closingIssuesReferences only for a PR into the default branch, so on any other
+# base read the closing keywords from the body too (code blocks and inline code do not count).
+body = re.sub(r"(?s)(```|~~~).*?(\1|\Z)", " ", v.get("body") or "")
+body = re.sub(r"`[^`\n]*`", " ", body)
+ref = r"(?:[\w.-]+/[\w.-]+)?#\d+"
+for m in re.finditer(r"(?i)\b(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?)\b:?[ \t]+(" + ref + r"(?:(?:[ \t]*,[ \t]*(?:and[ \t]+)?|[ \t]+and[ \t]+)" + ref + ")*)", body):
+    for r in re.findall(ref, m.group(1)):
+        a, _, n = r.partition("#")
+        issues.append(f"{a or repo}#{n}")
+issues = list(dict.fromkeys(issues))
 u = re.match(r"^https?://[^/]+/([^/]+/[^/]+)/pull/(\d+)", v.get("url") or "")
 print("ok")
 print("key=" + (u.group(1) + "#" + u.group(2) if u else f"{repo}#{num}"))

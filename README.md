@@ -264,6 +264,10 @@ lane jobs; run it locally with the template path when a change touches `bootstra
 ## Changes
 
 - **Unreleased**
+  - `merge-pr.sh` closes the linked issues after a merge into a non-default base (#90):
+    `closingIssuesReferences` is empty there, so it also reads the PR body for `close[sd]`,
+    `fix(es|ed)` and `resolve[sd]` with `#N` or `owner/repo#N` (several per body; not in code
+    blocks or inline code; `Refs #N` closes nothing), each issue once. **Upgrade:** none.
   - `process-report.py` measures the agent process per issue and per PR, for a baseline before a
     process change (#92): cost per issue, share above 250k context, model and real effort from the
     transcript, review rounds, PR size. It counts a forked session's copied messages once and skips

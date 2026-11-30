@@ -99,6 +99,34 @@ printf '{"session_id":"%s","tool_name":"SendMessage","tool_input":{"to":"a","mes
   | bash "$plugin/hooks/next-sent.sh" >/dev/null
 [[ -z "$(bash "$plugin/scripts/next-clear.sh" $SID --list)" ]] && ok "sending the printed line clears it" || bad "sending clears it"
 
+# Non-default base, closingIssuesReferences empty: the body's closing keywords close the issues
+body_case() { # body-json-string
+  case_; python3 -I - "$FAKE/view" "$1" <<'PY'
+import json, sys
+f = sys.argv[1]; v = json.load(open(f)); v["closingIssuesReferences"] = []; v["body"] = sys.argv[2]
+json.dump(v, open(f, "w"))
+PY
+}
+body_case $'Closes #12\n\nAlso fixes o2/other#5, resolved #6 and closes #12.\nRefs #30'
+run o/r 7 abcdef1 --session $SID
+expect "body keywords close issues when closingIssuesReferences is empty" 0 "closed o/r#12, o2/other#5, o/r#6"
+[[ "$(wc -l <"$FAKE/close.log" | tr -d ' ')" == 3 ]] && grep -q 'issue close 5 -R o2/other --comment Merged in o/r#7' "$FAKE/close.log" \
+  && ok "each issue closed once, with the comment" || bad "each once" "$(cat "$FAKE/close.log")"
+body_case $'Closes #12\nFixes #13'
+python3 -I - "$FAKE/view" <<'PY'
+import json, sys
+f = sys.argv[1]; v = json.load(open(f)); v["closingIssuesReferences"] = [{"number": 12, "repository": {"name": "r", "owner": {"login": "o"}}}]
+json.dump(v, open(f, "w"))
+PY
+run o/r 7 abcdef1 --session $SID
+[[ "$(wc -l <"$FAKE/close.log" | tr -d ' ')" == 2 && "$out" == *"closed o/r#12, o/r#13"* ]] && ok "reference and body overlap closes once" || bad "overlap" "$out $(cat "$FAKE/close.log")"
+body_case $'Refs #30\nSee `Closes #31` and not `Closes` #32\n```\nCloses #33\n```\nCloses nothing here, fixed-up wording, prefixes #34'
+run o/r 7 abcdef1 --session $SID
+[[ ! -f "$FAKE/close.log" && "$out" != *closed* ]] && ok "Refs, code block, inline code and prose close nothing" || bad "negatives" "$out $(cat "$FAKE/close.log" 2>/dev/null)"
+body_case $'Closes #12'; echo main >"$FAKE/default"; sed -i.bak 's/"baseRefName": "develop"/"baseRefName": "main"/' "$FAKE/view"
+run o/r 7 abcdef1 --session $SID
+[[ ! -f "$FAKE/close.log" ]] && ok "default base: the body is left to GitHub" || bad "default base body" "$out"
+
 # Default branch base: no issue close; squash from the profile; --method wins
 case_ feat/12-x main; mkdir -p "$tmp/ledger/coordination"; echo "- Integration branch: main. Merge method: squash." >"$tmp/ledger/coordination/PROFILE.md"
 run o/r 7 abcdef1 --session $SID --ledger "$tmp/ledger"
