@@ -28,6 +28,7 @@ case "$1 $2" in
               esac
               d="$F/run$3"; n=$(cat "$d.n" 2>/dev/null || echo 0); n=$((n+1)); echo $n >"$d.n"
               [[ -f "$d.$n" ]] && out "$d.$n" || out "$(ls "$d".[0-9]* | sort -t. -k2 -n | tail -1)" ;;
+  "api --paginate") echo "$*" >>"$F/api.calls"; out "$F/alljobs" ;;
   "run rerun") echo "$*" >>"$F/rerun.log"; [[ ! -f "$F/refuse" ]] || { cat "$F/refuse" >&2; exit 1; } ;;
 esac
 GH
@@ -84,10 +85,10 @@ for p in (spec.split("|") if spec else []):
     steps.append({"number":int(n),"name":nm,"status":st(sc),"conclusion":sc})
 print(json.dumps({"name":name.encode().decode("unicode_escape"),"databaseId":900,"status":st(c),"conclusion":c,"steps":steps}))' "$@"; }
 runj() { printf '{"status":"%s","conclusion":"%s","jobs":[%s],"attempt":%s,"event":"%s","headSha":"%s"}' \
-  "$3" "$4" "$5" "${6:-1}" "${7:-pull_request}" "${8:-$SHA}" >"$FAKE/run$1.$2"; }
+  "$3" "$4" "$([[ "${6:-1}" == 2 ]] && sed 's/"databaseId": 900/"databaseId": 901/g' <<<"$5" || echo "$5")" "${6:-1}" "${7:-pull_request}" "${8:-$SHA}" >"$FAKE/run$1.$2"; }
 links() { # <n> <name> <bucket> <run id>...: checks linked to Actions runs
   local i="$1" s="[" sep=""; shift
-  while [[ $# -gt 0 ]]; do s+="$sep{\"name\":\"$1\",\"bucket\":\"$2\",\"link\":\"https://github.com/o/r/actions/runs/$3/job/1\"}"; sep=","; shift 3; done
+  while [[ $# -gt 0 ]]; do s+="$sep{\"name\":\"$1\",\"bucket\":\"$2\",\"link\":\"https://github.com/o/r/actions/runs/$3/job/900\"}"; sep=","; shift 3; done
   echo "$s]" >"$FAKE/checks.$i"; }
 reruns() { # <name> <count>
   local n=0; [[ ! -f "$FAKE/rerun.log" ]] || n="$(grep -c . "$FAKE/rerun.log")"
@@ -184,7 +185,7 @@ case_; runj 55 1 completed failure "$JPOST,$JFAIL"
 expect "one infra job and one real failure -> red, real failure named" 1 "red: build / Run tests" -- o/r --run 55
 
 # The one rerun (PR mode) and its guards
-pr_infra() { case_; links 1 build fail 77; links 2 build pass 77; runj 77 1 completed "${3:-failure}" "${4:-$JPOST}" "${1:-1}" "${2:-pull_request}" "${5:-$SHA}"; }
+pr_infra() { case_; printf '900\n901\n' >"$FAKE/alljobs"; links 1 build fail 77; links 2 build pass 77; runj 77 1 completed "${3:-failure}" "${4:-$JPOST}" "${1:-1}" "${2:-pull_request}" "${5:-$SHA}"; }
 pr_infra; runj 77 2 in_progress "" "$JRUN" 2; runj 77 3 completed success "$JOK" 2
 expect "pr: infra -> rerun once, run ends well -> green" 0 "green (1 checks" -- o/r 7 abcdef1
 [[ "$(cat "$FAKE/rerun.log")" == "run rerun 77 --repo o/r --failed" ]] && ok "pr: exactly one rerun, --failed, of the run behind the check" || bad "pr: rerun log"
@@ -222,7 +223,7 @@ expect "pr: real failure stays red at once" 1 "red: build https://github.com/o/r
 case_; links 1 build fail 77 unit fail 78; runj 77 1 completed failure "$JPOST"; runj 78 1 completed failure "$JFAIL"
 expect "pr: infra in one run, real failure in another -> red, the real one" 1 "red: build, unit https://github.com/o/r/actions/runs/78" -- o/r 7 abcdef1
 reruns "pr: real failure elsewhere: no rerun call" 0
-case_; links 1 build fail 77 unit fail 78; runj 77 1 completed failure "$JPOST"; runj 78 1 completed failure "$JPOST" 2
+case_; links 1 build fail 77 unit fail 78; runj 77 1 completed failure "$JPOST"; runj 78 1 completed failure "$JPOST" 2; echo 900 >"$FAKE/alljobs"
 expect "pr: one run may not be rerun -> none is" 1 "[infra, not rerun: attempt 2]" -- o/r 7 abcdef1
 reruns "pr: one run may not be rerun: no rerun call" 0
 case_; links 1 build fail 77 unit fail 78; runj 77 1 completed failure "$JPOST"; runj 78 1 in_progress "" "$JPOST,$JRUN"; runj 78 2 completed failure "$JFAIL"
@@ -239,6 +240,44 @@ expect "pr: unreadable failed run -> error after three tries" 2 "error: HTTP 502
 case_; links 1 build cancel 77; runj 77 1 completed cancelled "$JCANC"; links 2 build pass 77; runj 77 2 completed success "$JOK" 2
 expect "pr: cancelled with every step green -> rerun -> green" 0 "green" -- o/r 7 abcdef1
 reruns "pr: cancelled with every step green: one rerun" 1
+
+# A failed check that only links to a run is not one of its jobs
+foreign() { printf '[{"name":"report","bucket":"fail","link":"https://github.com/o/r/actions/runs/77%s"}]' "$1" >"$FAKE/checks.1"; }
+for l in "" /job/555; do
+  for st in "completed success $JOK" "in_progress  $JRUN" "completed failure $JPOST"; do
+    case_; foreign "$l"; runj 77 1 "${st%% *}" "$(cut -d' ' -f2 <<<"$st")" "$(cut -d' ' -f3- <<<"$st")"
+    expect "pr: failed check links to run 77$l ($(cut -d' ' -f1,2 <<<"$st")), not a job of it -> red" 1 "red: report https://github.com/o/r/actions/runs/77$l" -- o/r 7 abcdef1
+    reruns "pr: failed check that is no job: no rerun call" 0
+  done
+done
+case_; printf '[{"name":"build","bucket":"fail","link":"https://github.com/o/r/actions/runs/77/job/900"},{"name":"report","bucket":"fail","link":"https://github.com/o/r/actions/runs/77/job/555"}]' >"$FAKE/checks.1"; runj 77 1 completed failure "$JPOST"
+expect "pr: an infra job and a check that is no job -> red, its link" 1 "red: build, report https://github.com/o/r/actions/runs/77/job/555" -- o/r 7 abcdef1
+reruns "pr: an infra job and a check that is no job: no rerun call" 0
+case_; links 1 build fail 77 ext fail 78; sed -i.bak 's#https://github.com/o/r/actions/runs/78/job/900#https://ci/ext#' "$FAKE/checks.1"; rm "$FAKE/checks.1.bak"; echo "ERR HTTP 502" >"$FAKE/run77.1"
+expect "pr: failed check outside Actions is red even when the other run is unreadable" 1 "red: build, ext https://ci/ext" -- o/r 7 abcdef1
+case_; foreign /job/900; runj 77 1 completed success "$JOK"
+expect "pr: failed check links to a job that succeeded -> red" 1 "red: report https://" -- o/r 7 abcdef1
+case_; foreign /job/555; runj 77 1 completed success "$JOK" 2; printf '900\n901\n' >"$FAKE/alljobs"
+expect "pr: no job of any attempt -> red" 1 "red: report https://" -- o/r 7 abcdef1
+case_; links 1 build fail 77; links 2 build pass 77; runj 77 1 in_progress "" "$JRUN" 2; runj 77 2 completed success "$JOK" 2; printf '900\n901\n' >"$FAKE/alljobs"
+expect "pr: failed check of an earlier attempt -> waits for the rerun of another watch" 0 "green" -- o/r 7 abcdef1
+grep -q 'repos/o/r/actions/runs/77/jobs?filter=all' "$FAKE/api.calls" && ok "pr: jobs of every attempt are read" || bad "pr: api call"
+case_; links 1 build fail 77; runj 77 1 in_progress "" "$JRUN" 2; echo "ERR HTTP 503" >"$FAKE/alljobs"
+expect "pr: jobs of the attempts unreadable -> error" 2 "error: HTTP 503" -- o/r 7 abcdef1
+case_; links 1 build fail 77; links 2 build pass 77; runj 77 1 completed failure "$JPOST"; runj 77 2 completed success "$JOK" 2
+expect "pr: repository in another case than the link -> same run, rerun" 0 "green" -- O/R 7 abcdef1
+reruns "pr: repository in another case: one rerun" 1
+
+# Single gh errors do not add up; bad settings end in one line
+case_; for i in 1 3 5; do echo "ERR HTTP 502" >"$FAKE/checks.$i"; done; checks 2 a pending; checks 4 a pending; checks 6 a pass
+expect "pr: three single gh errors, not in a row -> green" 0 "green" -- o/r 7
+case_; for i in 1 3 5; do echo "ERR HTTP 502" >"$FAKE/run55.$i"; done; runj 55 2 in_progress "" "$JRUN"; runj 55 4 in_progress "" "$JRUN"; runj 55 6 completed success "$JOK"
+expect "run: three single gh errors, not in a row -> green" 0 "green" -- o/r --run 55
+for v in CI_WATCH_DEADLINE CI_WATCH_INTERVAL CI_WATCH_NOCHECKS; do for x in 90m nan inf -1; do
+  case_; checks 1 a pass
+  o="$(env "$v=$x" bash "$script" o/r 7 2>&1)"; rc=$?
+  [[ $rc -eq 2 && "$o" == "ci-watch: o/r#7 error: $v is not a number of seconds: $x" ]] && ok "$v=$x -> error line" || bad "$v=$x (rc $rc: $o)"
+done; done
 
 # Green only when every run behind the checks (and every rerun) ended well
 for b in skipping pass; do

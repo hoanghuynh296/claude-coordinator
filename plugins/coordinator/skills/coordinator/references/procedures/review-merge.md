@@ -24,7 +24,8 @@ Review and merge the named pull request. Read the unit's row and the
      `red: <checks> [infra, not rerun: <why>]`: decide yourself whether to rerun. For one
      workflow run (an evidence build started by `workflow_dispatch`) use
      `ci-watch.sh <owner/repo> --run <run-id>`; it never reruns.
-   - `red` → one message to the agent: the failing checks and the link (skip it if Auto-fix
+   - `red: no check passed` (every check skipped) → decide by hand; no message to the agent.
+   - Any other `red` → one message to the agent: the failing checks and the link (skip it if Auto-fix
      already woke the agent on this failure). It fixes, reports "PR ready" again; start a new
      watch for the new head.
    - `timeout` or `no-checks` → check the runner (`gh run list --repo <repo> --limit 5`);

@@ -31,6 +31,8 @@
 # - Infra: a completed run where every job that did not succeed is proven to have failed outside
 #   its own steps (proven_infra below): all its main steps succeeded, and a real post step
 #   failed, was cancelled or timed out, or the job was cancelled after all its steps.
+# - A failed check that is not a job of the run it links to is red at once, as is any failed
+#   check outside Actions.
 # - Rerun (`gh run rerun --failed`), at most once: PR mode with a reported <sha>, the run is
 #   completed, infra, attempt 1, event pull_request, on the PR's head, and no other failed
 #   check is a real failure. Everything else is red; infra keeps the label `[infra, not rerun:
@@ -52,9 +54,8 @@ command -v python3 >/dev/null 2>&1 || { echo "ci-watch: $repo#$num error: python
 
 exec python3 -I - "${COORDINATOR_GH:-gh}" "$repo" "$num" "$sha" "$mode" \
   "${CI_WATCH_DEADLINE:-5400}" "${CI_WATCH_INTERVAL:-30}" "${CI_WATCH_NOCHECKS:-900}" <<'PY'
-import json, re, subprocess, sys, time, unicodedata
+import json, math, re, subprocess, sys, time, unicodedata
 gh, repo, num, want, mode, deadline, interval, nochecks = sys.argv[1:9]
-deadline, interval, nochecks = float(deadline), float(interval), float(nochecks)
 want = want.lower()
 ref = f"{repo} run {num}" if mode == "run" else f"{repo}#{num}"
 start = time.monotonic()
@@ -77,12 +78,25 @@ def say(text):
 def mins():
     return f"{int((time.monotonic() - start) // 60)}m"
 
-def late(seconds):
-    return time.monotonic() - start >= seconds
+def late(limit):
+    return time.monotonic() - start >= limit
 
 def done(code, text):
     say(f"{ref} {text}")
     sys.exit(code)
+
+def seconds(name, v):
+    try:
+        n = float(v)
+    except ValueError:
+        n = -1
+    if not (math.isfinite(n) and n >= 0):
+        done(2, f"error: {name} is not a number of seconds: {v}")
+    return n
+
+deadline = seconds("CI_WATCH_DEADLINE", deadline)
+interval = seconds("CI_WATCH_INTERVAL", interval)
+nochecks = seconds("CI_WATCH_NOCHECKS", nochecks)
 
 class Unread(Exception):
     pass
@@ -251,17 +265,34 @@ def poll(head, checks):
     failed = [c for c in checks if c.get("bucket") in ("fail", "cancel")]
     more = f" ({len(pending)} still pending)" if pending else ""
 
-    def red(label="", rid="", where=(), jobs=()):
+    def is_job(check):
+        """The failed check is a job of the run it links to. A commit status or reporter check
+        may link to any run, and the run's result says nothing about it."""
+        rid, m = run_id(check), re.search(r"/job/(\d+)", check.get("link") or "")
+        if not rid or not m:
+            return False
+        state_of(rid)
+        same = [j for j in infos[rid].get("jobs") or [] if str(j.get("databaseId")) == m.group(1)]
+        if same:
+            return any(j.get("conclusion") not in ("success", "skipped") for j in same)
+        out, msg = call("api", "--paginate", f"repos/{repo}/actions/runs/{rid}/jobs?filter=all&per_page=100",
+                        "--jq", ".jobs[].id")  # the check may still be the one of an earlier attempt
+        if out is None:
+            raise Unread(msg)
+        return m.group(1) in out.split()
+
+    def red(label="", rid="", where=(), jobs=(), check=None):
         if rid:
             explain(rid, where, jobs)
-        mine = [c for c in failed if run_id(c) == rid] or failed
+        mine = [check] if check else [c for c in failed if run_id(c) == rid] or failed
         link = clean(mine[0].get("link") or "", 300) if mine else ""
         what = names([c.get("name") or "?" for c in failed] or where)
         done(1, f"{head[:7]} red: {what}{label}{more} {link}".rstrip())
 
     # Every failed check is examined before any rerun: one real failure is red.
-    if any(not run_id(c) for c in failed):
-        red()
+    for c in sorted(failed, key=lambda c: bool(run_id(c))):  # those outside Actions need no call
+        if not is_job(c):
+            red(check=c)
     ids = list(dict.fromkeys(run_id(c) for c in failed))
     infra, waiting = [], []
     for rid in ids:
