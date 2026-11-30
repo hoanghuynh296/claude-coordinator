@@ -55,6 +55,10 @@ in another git repo. A run that failed can simply be run again: the first run mo
 place only after the checkout. The checkout the link pointed at before is left as it was. `--tag vX.Y.Z` installs an older release, `--dry-run` only says what it would do.
 Start a new Antigravity conversation afterwards: hooks and the skill are read at its start.
 
+### Changing the kit
+
+A new behaviour rule is tried first, by the procedure in [`trials/README.md`](trials/README.md).
+
 ### Releasing the kit
 
 1. Both manifests (`plugins/coordinator/plugin.json` for Antigravity,
@@ -228,7 +232,8 @@ plugins/coordinator/
   agents/{reviewer,oneoff-builder}.md
   hooks/hooks.json, hooks/{lib,coordinator-guard,session-start,kit-notice,merge-reminder,next-sent,next-guard,ci-watch-reminder,rotation-guard,ag-chain}.sh
   scripts/{ag-install,init-ledger,ledger-lint,ledger-commit,merge-pr,install-guards,pre-push-guard,register,check-context,next-clear,ci-watch,prune-worktrees,bootstrap}.sh
-tests/{hooks,parity,ag-install,ci-watch,merge-pr,ledger-lint,ledger-commit,pre-push-guard,structure,bootstrap,exec-bits,check-context,prune-worktrees,rotation-guard}-test.sh
+tests/{hooks,parity,ag-install,ci-watch,merge-pr,ledger-lint,ledger-commit,pre-push-guard,structure,bootstrap,exec-bits,check-context,prune-worktrees,rotation-guard,rule-trial}-test.sh
+trials/README.md, trials/trial.py, trials/<rule>/            (rule trials; not part of the plugin)
 .github/workflows/tests.yml
 ```
 
@@ -253,6 +258,7 @@ bash tests/check-context-test.sh   # ok / SOFT / HARD levels, roles, PROFILE Bud
 bash tests/rotation-guard-test.sh  # rotation guard: ok / soft / hard, Budgets, owner turns, subagents, merges in flight, handover and owner-queue escapes, fail-open, Antigravity, ag-chain
 bash tests/prune-worktrees-test.sh # dirty, unpushed, live, open PR, young, locked, stray kept; clean pushed old removed; --discard
 bash tests/stall-check-test.sh     # stall check: at risk, active, reported, ledger row, ASK -> OWNER -> ESCALATED and reset, protected branches, group root, --dry-run; report-sent worktree; stall notice on Claude Code
+bash tests/rule-trial-test.sh       # trial.py: two arms, mixed names, refusals, scoring and verdict; every trial has its parts, its cases and a results file
 bash tests/report-guard-test.sh    # agent report guard: opt-in, coordinator / owner (AGENTS.md attachments) / unregistered silent, integration and release branches, head SHA rule, pushed head, blocked / handover / draft, new head, cap, fail-open, Antigravity, ag-chain stop and post
 ```
 
@@ -262,6 +268,13 @@ agent-project-template, so `bootstrap-test.sh` runs there against a minimal temp
 lane jobs; run it locally with the template path when a change touches `bootstrap.sh`.
 
 ## Changes
+
+- **Unreleased**
+  - A behaviour rule is tried before it is added (#108): `trials/README.md` (3 to 5 cases, each run
+    with and without the rule, judged by patterns fixed before the run; no difference means the
+    rule is not added), `trials/trial.py`, one worked example on an existing rule, and
+    `tests/rule-trial-test.sh`. For work on the kit itself; nothing in the plugin changes.
+    **Upgrade:** none.
 
 - **Unreleased**
   - Lean tools, where they apply (#91): a desktop worktree session reads project settings from the
