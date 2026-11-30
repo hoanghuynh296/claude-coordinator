@@ -40,9 +40,8 @@ handover carries only what is in flight; see `references/state-files.md`.
 4. Propose the replacement to the owner in at most 4 lines: a fresh session with the same
    name, first prompt "Read `coordination/README.md` in <ledger> and continue as <role>". It is
    never started by the session it replaces: an agent's replacement is started by the
-   coordinator; a coordinator's by the old coordinator, or by the owner from the sidebar. The
-   starter detaches it to the top level right away (`mcp__ccd_session_mgmt__detach_session`);
-   if that is refused, the new session detaches itself (`self`) or the owner drags it out.
+   coordinator; a coordinator's by the old coordinator, or by the owner from the sidebar. If
+   it is nested, the starter detaches it right away (`references/sessions.md`).
    Reports go by name, so two sessions must never share it: before the new session takes the
    name, rename the old one "<name> (old)" (`mcp__ccd_session_mgmt__set_session_title`) or
    archive it. Before archiving the old coordinator, check that no session still nests under

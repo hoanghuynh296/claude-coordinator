@@ -264,6 +264,11 @@ lane jobs; run it locally with the template path when a change touches `bootstra
 ## Changes
 
 - **Unreleased**
+  - Text clean-ups (#95): a session is detached only when it is nested (`get_session` with `self`
+    shows `parentSessionId` and no `detached: true`); the rule lives in `sessions.md`, the other
+    files link. Calls that reach outside the session go alone in their own message only where the
+    app's hook rewrites them (`sessions.md`). The unit brief gets a short macOS shell note (zsh
+    globs, BSD `sed`/`date`, bash 3.2). **Upgrade:** none; re-paste the unit brief to take the note.
   - `merge-pr.sh` closes the linked issues after a merge into a non-default base (#90):
     `closingIssuesReferences` is empty there, so it also reads the PR body for `close[sd]`,
     `fix(es|ed)` and `resolve[sd]` with `#N` or `owner/repo#N` (several per body; not in code
