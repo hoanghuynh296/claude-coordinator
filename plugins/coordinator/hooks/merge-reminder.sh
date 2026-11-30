@@ -81,7 +81,7 @@ slug = re.compile(r"(?:github\.com/)?([\w.-]+/[\w.-]+)")
 def commands(text):
     """The simple commands of a plain list (words, quotes, redirections, joined by ; | && || newline;
     $X and $(...) are words nobody can read), each as [(value, as written)]; None when there is more
-    to it. The value of a word that is not literal is the word as written."""
+    to it."""
     out, words, i, target = [], [], 0, False
     while i < len(text):
         m = token.match(text, i)
@@ -91,7 +91,7 @@ def commands(text):
         if m.group("word"):
             if not target:              # a redirection's target is no argument
                 raw = re.sub("(" + dq + "|" + sq + r")|\\\n", lambda q: q.group(1) or "", m.group())
-                words.append((raw if expands(raw) else re.sub(r"""'([^']*)'|"([^"]*)\"""", lambda q: q.group(1) or q.group(2) or "", raw), raw))
+                words.append((re.sub(r"""'([^']*)'|"([^"]*)\"""", lambda q: q.group(1) or q.group(2) or "", raw), raw))
             target = False
         elif not m.group("sp"):
             if target:                  # a redirection without a target: <<, >|, <(
@@ -167,7 +167,7 @@ if plain is None:
         text = cmd
     elif not re.search(r"\$\(|`", text):
         text = re.sub(r"""\\.|"(?:\\.|[^"\\])*"|'[^']*'|(?<![^\s;&|(])\#[^\n]*""", " ", text, flags=re.S)
-    text = re.sub(r"(?<!\\)((?:\\\\)*)\\\n", r"\1 ", text)     # line continuations, after the comments went
+    text = text.replace("\\\n", " ")     # line continuations, after the comments went
     if may_merge.search(text):
         found.append("")
 else:
