@@ -1,8 +1,8 @@
 # Results: risk-spec
 
 **Not measured: the owner approved no more trial runs when the rule was written** (2026-12-01).
-No run was made, so whether the rule changes anything is `UNVERIFIED`. The coordinator let it in
-unmeasured, as `trials/README.md` allows. To run it: step 4 of the procedure, on this branch or
+No run was made, so whether the rule changes anything is `UNVERIFIED`. Whether it goes in
+unmeasured is the coordinator's decision at the PR (`trials/README.md`). To run it: step 4 of the procedure, on this branch or
 with `--remove` on a main that holds the rule; 4 cases leave room for 3 runs per case and arm.
 
 Covered: the coordinator's part (spec when the issue is created, approval before the start).
