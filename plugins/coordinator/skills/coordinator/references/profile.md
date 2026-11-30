@@ -22,9 +22,7 @@ issues and independent review.
 
 ### 2. Units
 
-For each unit: name, repo and path, what it owns, the model per runtime
-(`Claude: <model>, <effort>; Antigravity: <model>`, or `Antigravity: not used`; the runtimes
-offer different models, so one model column cannot be right for both), tools, session mode, its
+For each unit: name, repo and path, what it owns, tools, session mode, its
 verification gate, who may release it, and its release rule (groups + safety ceiling).
 
 **Session mode**
@@ -56,8 +54,8 @@ coordinator watches before merging; they may be the same checks.
 
 **Tools.** The optional tool groups each unit's agents keep (`scripts/agent-tools.json`:
 `browser`, `ios-simulator`, `semi-design`, `chrome`, `computer-use`, `cloudflare`, `office`,
-`docs`, `artifacts`, `desktop-extras`, `connectors`); everything else is off, which cuts the start cost
-of every agent call (every enabled tool's schema is loaded into each call). Owner-approved
+`docs`, `artifacts`, `desktop-extras`, `connectors`); everything else is off where
+the session reads the settings (below). Owner-approved
 defaults, written in the unit row's "Tools" cell (an older profile's `Tools:` line under the
 table stays valid until its next edit):
 
@@ -74,7 +72,17 @@ keys are Claude Code's; that they change nothing for an Antigravity worker is `U
 saving is claimed there. `install-guards.sh --tools "<groups>" <unit-dir>` merges the rules into the repo's
 `.claude/settings.json` (other keys kept, idempotent; what it adds is recorded in
 `.claude/lean-tools.lock.json` and only that is ever removed); commit both files through a PR
-so every new worktree gets them (a session that already runs keeps its tools until it rotates). Bash (`gh`, `git`), the file tools, the session and PR tools and the
+(a session that already runs keeps its tools until it rotates).
+*Where it applies (#91).* A CLI session reads the settings of its own worktree. A desktop worktree
+session reads them from the root of the repo's **main checkout**, whatever its worktree holds: the
+set applies there only while the main checkout is on a commit that has both files, so
+fast-forward it after the merge (dirty or on another branch: the owner queue) and rotate. Without
+effect: `disableClaudeAiConnectors` in a desktop session (the app delivers connectors itself;
+disconnect one at claude.ai, for the whole account) and `skillOverrides` on a plugin's skills
+anywhere (`enabledPlugins` false turns the whole plugin off). `UNVERIFIED` on the desktop: deny
+rules for the app's own in-process servers (browser, simulator, computer use, terminal),
+`anthropic-skills:*` overrides, the `cloudflare@synced` entry (documented, not run). No desktop
+saving is claimed. Bash (`gh`, `git`), the file tools, the session and PR tools and the
 coordinator plugin are never turned off.
 
 **Release authority.** `owner` or `coordinator`, per unit. Typical: the owner releases what
@@ -143,10 +151,10 @@ write code; then say so in the profile and register without the guard.
 
 ### 8. Budgets
 
-Context thresholds for rotation, report length, model per role, ledger size budget. Defaults:
+Context thresholds for rotation, report length, run limits, ledger size budget. Defaults:
 agents soft 250k, hard 400k (or 75% of the model's context window, whichever is lower); the
 coordinator soft 300k, hard 450k on any model and window (a coordinator's context grows with every merge and message, so it rotates on tokens, not on window size; `check-context.sh` uses them for a
-`Coordinator: …` session or `--role coordinator`; this replaces the old Opus 1M coordinator's 400k / 700k); reports in 6
+`Coordinator: …` session or `--role coordinator`); reports in 6
 lines, `COORDINATION.md` at most 80 lines. Thresholds may differ per model. For a small
 window, soft is capped at 50% and hard at 75% of it (a 200k window: soft 100k, hard 150k).
 Same-session cap: 175k by default (a `per-issue` agent takes a next issue in the same session
@@ -154,6 +162,12 @@ only under it; section 3). A Budgets line overrides it.
 Delegation: the default split between subagent and session is in `references/sessions.md`
 ("Subagent or session"); one line per unit overrides it, in the unit table's Session column or
 here (`Delegation: <unit>: sessions only` or `subagent for <kinds>`).
+
+**Run limits.** The coordinator picks tier and effort per task (`references/roles.md`, "Model and
+effort"), so the profile names no model per unit or role. Only a project's own limit goes here:
+`Run limits: none`, or for example `<unit>: at least standard; <unit>: Antigravity not used`. An
+older profile's model column, `Model per runtime` cells or "Models per task type" line stay
+valid as that project's limits until its next edit.
 
 - **Soft:** do not stop mid-task. The session finishes its current issue (PR, gate green),
   takes no new one, writes its handover, and is replaced after that PR. The coordinator sends
@@ -171,7 +185,7 @@ hard 450k`); a bullet without a role word is about agents. `--soft <n> --hard <n
 <n>]` override it. One run applies one window: run it once per model group when they differ.
 
 **Token economy.** The general rules are in `references/token-economy.md`. The profile adds
-what is specific: the model per task type, the local test commands and scope, and the
+what is specific: the local test commands and scope, and the
 "Known" list every brief carries (flaky tests, tool limits, ports, accounts). The token
 audit (`procedures/token-audit.md`) measures and updates both: general findings go into the
 plugin, project findings into this section.

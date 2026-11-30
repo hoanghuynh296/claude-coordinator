@@ -46,9 +46,8 @@ first measured project (one release, 13 builders, 13 reviews, one coordinator):
 7. **Mechanical work is a script.** A change applied the same way to many files (an
    attribute on every component, a rename) is a codemod in one PR, written and run by one
    agent, not hand edits.
-8. **Model by task type.** The profile names a model per kind of task: the strongest model for
-   behaviour, layout, contracts and anything a reviewer must catch; a cheaper one for
-   re-reviews of small fix commits, release bumps, generated docs, codemods and probes.
+8. **Tier and effort per task.** The coordinator picks them from the task and writes the issue's
+   `Run:` line (`references/roles.md`, "Model and effort").
 9. **Review where it pays.** The independent Reviewer stays mandatory where the profile says
    so. A small fix commit after review is checked by the coordinator from its diff (and the
    CI) unless it touches a risk area; then the Reviewer re-reviews only that range.

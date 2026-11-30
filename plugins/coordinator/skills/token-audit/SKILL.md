@@ -15,5 +15,5 @@ Transcripts are in `~/.claude/projects/<slug of the working directory>/`: one `<
 per session, its subagents in `<session>/subagents/agent-*.jsonl` (names in `.meta.json`).
 
 The loop, every time: **measure → find the causes → general rule into the plugin (PR) →
-project rule into the profile → report to the owner.** Models and spending stay the owner's
+project rule into the profile → report to the owner.** Run limits and spending stay the owner's
 decision.

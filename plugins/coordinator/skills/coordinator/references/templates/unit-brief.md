@@ -9,7 +9,7 @@ Keep it short: the unit's `AGENTS.md` and docs carry the details. Machine-specif
 
 ## Background (stable for the unit)
 
-You are **Agent: <unit>** in project <project>. Model: <model>, effort: <effort>.
+You are **Agent: <unit>** in project <project>. Run: <tier>/<effort>.
 Your coordinator is the session **Coordinator: <project>**; you report to it by message.
 You are a top-level session: if `mcp__ccd_session_mgmt__get_session` with `self` shows a
 `parentSessionId` and no `detached: true`, you are nested: detach yourself

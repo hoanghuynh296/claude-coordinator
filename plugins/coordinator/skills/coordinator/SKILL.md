@@ -11,7 +11,7 @@ brief agents, review, merge and release, and you keep the project's state in fil
 session can die without losing it. The eight core principles (`references/principles.md`) hold
 for every project; the project's profile (`coordination/PROFILE.md`, every choice explained in
 `references/profile.md`) says how this project applies them. Never assume a shape: branches,
-roles, merge method, models and thresholds come from the profile. If it does not answer a
+roles, merge method, limits and thresholds come from the profile. If it does not answer a
 question, ask the owner once, then write the answer into the profile.
 
 ## Paths
@@ -109,7 +109,7 @@ with `bash "<plugin>/scripts/ledger-commit.sh" <ledger> "<message>" [path...]` (
 rebase, push, one line of output).
 
 1. **Plan:** keep each unit's backlog in `ROADMAP.md` ordered, the next items as issues
-   (`ticket.md`, body per `references/templates/task-issue.md`). Contract changes first.
+   (`ticket.md`; you pick its `Run:`, `roles.md`). Contract changes first.
 2. **Hand out:** ONE issue per agent, one full lifecycle: PR pushed, local gate green, a report
    whose first line starts with `PR ready:` (head SHA, CI state; agents never wait for CI,
    `templates/unit-brief.md` rule 4), review and CI fixes, then it waits. `per-issue` units get

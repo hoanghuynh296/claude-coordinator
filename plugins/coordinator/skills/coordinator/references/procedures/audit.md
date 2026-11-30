@@ -35,9 +35,8 @@ working day, before every handover, and whenever the ledger feels wrong.
    (an issue or a docs PR).
 10. **Profile fit:** does a recurring problem point at a profile choice
     (`references/profile.md`, "Changing the profile")? Propose one change to the owner.
-    **Owner merge asks:** `PROFILE.md` has the line `Owner approves merges into:` and a model
-    per runtime in every unit row (missing → add them: `none`, the models in use, and a
-    `DECISIONS.md` row). Every ask since the last audit for the owner's leave to merge into a
+    **Owner merge asks:** `PROFILE.md` has the line `Owner approves merges into:` (missing →
+    add it: `none`, and a `DECISIONS.md` row). Every ask since the last audit for the owner's leave to merge into a
     branch that line does not name (the owner queue in `COORDINATION.md`, your messages) is a
     finding: drop it from the queue, merge per `review-merge.md`, report how many.
 11. **Sessions:** the app setting `auto_archive_on_pr_close` is off
@@ -73,7 +72,10 @@ working day, before every handover, and whenever the ledger feels wrong.
     - **Each unit repo:** `.claude/lean-tools.lock.json` is committed on the integration branch
       (`git -C <unit> fetch -q origin && git -C <unit> cat-file -e
       origin/<integration>:.claude/lean-tools.lock.json`) and the unit's row in `PROFILE.md`
-      names its Tools groups. Either missing → a finding: report `<unit>: no lean tools
+      names its Tools groups. Report also a main checkout without it (`git -C <unit> cat-file -e
+      HEAD:.claude/lean-tools.lock.json`): desktop worktree sessions read their settings there, so
+      it needs a fast-forward (`references/profile.md`, "Tools"; no saving is claimed on the
+      desktop, #91). Lock or row missing → a finding: report `<unit>: no lean tools
       (hoanghuynh296/claude-coordinator#56)` and open the PR of README "Changes", "Upgrade to
       0.14.0" step 6 (defaults per unit kind: `references/profile.md`, "Tools"), with
       `--adopt-existing` when `settings.json` already holds catalog entries. And `git config coordinator.reportTo` is set in its clone (missing →
