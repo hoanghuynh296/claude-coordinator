@@ -315,6 +315,9 @@ done <<L
 | Group | Why | Measure | Post-release review | Date |=| web | faster | none | yes | $past |
 | Group | Why | Date | Review | Measure |=| web | faster | $future | $past | none |
 | Review | Date | Group | Why | Measure |=| $past | $future | web | faster | none |
+| Group | Reason it is due | Measure | Date |=| web | faster | none | $past |
+| Group | Why | Measure | Release date | Review by |=| web | faster | none | $future | $past |
+| Group | Planned review day | Why | Measure |=| web | $past | faster | none |
 L
 section c20 "| Due | Group | Why | Measure |" "| $future | web | faster | none |" "## Reviews due" "| web | faster | none | $past |"
 expect_lint "reviews: a new heading reads its rows by position again" ok "$w/c20" "review of 'web' was due $past"
