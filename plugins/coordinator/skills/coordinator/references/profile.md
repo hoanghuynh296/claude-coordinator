@@ -178,8 +178,11 @@ plugin, project findings into this section.
 
 ### 9. Deploy
 
-Where prod runs, which checkout and branch is deployed, and who deploys (the coordinator never
-does). Deploy-only items no gate can check are merged as `UNVERIFIED` and kept as their own
+Where prod runs, which checkout and branch is deployed, and who deploys. Default: the product's
+coordinator deploys, only after the owner approved the release; a profile may name another
+deployer (the owner, a named ops agent, CI). A red smoke test after a deploy stops the work and
+is reported to the owner; there is no automatic rollback, and rolling back is the owner's call
+unless the profile says otherwise. Deploy-only items no gate can check are merged as `UNVERIFIED` and kept as their own
 debt class "Deploy-only" in `ROADMAP.md`, cleared by whoever deploys. Omit if nothing is deployed.
 
 ### 10. Files with no unit

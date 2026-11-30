@@ -268,6 +268,11 @@ lane jobs; run it locally with the template path when a change touches `bootstra
     `closingIssuesReferences` is empty there, so it also reads the PR body for `close[sd]`,
     `fix(es|ed)` and `resolve[sd]` with `#N` or `owner/repo#N` (several per body; not in code
     blocks or inline code; `Refs #N` closes nothing), each issue once. **Upgrade:** none.
+  - Who deploys (#93): the product's coordinator deploys, after the owner approved the release; a
+    red smoke stops and reports, with no automatic rollback; a profile may name another deployer.
+    `profile.md` section 9, the PROFILE template, `milestone-close.md` and `roles.md` agree.
+    **Upgrade (each profile):** check section 9 "Deploy": a line "The coordinator never deploys"
+    is out of date; name who deploys and who decides a rollback.
   - `process-report.py` measures the agent process per issue and per PR, for a baseline before a
     process change (#92): cost per issue, share above 250k context, model and real effort from the
     transcript, review rounds, PR size. It counts a forked session's copied messages once and skips
