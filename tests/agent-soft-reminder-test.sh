@@ -148,7 +148,7 @@ mkdir -p "$w/ledger3"; prof 110k 200k >"$w/ledger3/PROFILE.md"; touch "$w/ledger
 bash "$plugin/scripts/register.sh" coord3 "$w/ledger3" "$W" >/dev/null
 agent c8 130000; has "the worktree itself is the registered unit" 'soft 110k' "$(prompt c8 "$W")"
 agent c9 130000; none "... not for the main checkout" "$(prompt c9)"
-agent c10 130000; has "exported CDPATH"        'soft 110k' "$(CDPATH="$w:/:$U" prompt c10 "$W")"
+agent c10 130000; has "exported CDPATH, relative script path" 'soft 110k' "$(cd "$plugin" && hook=hooks/agent-soft-reminder.sh CDPATH="$plugin" prompt c10 "$W")"
 
 echo "--- fails open"
 none "no transcript"                           "$(prompt ghost)"
