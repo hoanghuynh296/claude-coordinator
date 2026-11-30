@@ -44,9 +44,40 @@ project's `PROFILE.md` (see `profile.md` for when each one pays).
 - **QA writes acceptance first.** Tests written from the exit criteria before the code exists
   cannot be bent to fit the implementation.
 
-## Models
+## Model and effort
 
-The profile records the model and effort per role. A common split: the stronger model where
-mistakes are expensive or reasoning is deep (coordinator, Reviewer, a core unit), the cheaper
-one for well-specified work (docs, integrations, Platform, QA, one-offs). Revisit the split
-when usage limits bite: four strong-model sessions in parallel drain a plan quickly.
+The coordinator picks a tier and an effort for every task from its own analysis of the task,
+without asking the owner, and writes them in the issue: `Run: <tier>/<effort>, <reason>`. It
+holds for sessions, subagents and the Reviewer (the Reviewer's is picked at the review). The
+kit names tiers, never models: the coordinator maps a tier to a model its runtime offers when
+it starts the agent. Guidance, not rules:
+
+| Tier | Often fits |
+|---|---|
+| `light` | mechanical or fully specified work: codemods, release bumps, generated docs, probes, re-reviews of a small fix range |
+| `standard` | well-specified features and fixes, tests, integrations |
+| `strong` | behaviour, contracts, risk areas, unclear causes, design, first reviews of risky or large PRs |
+
+- **Effort** defaults to `medium`; every level the runtime has may be used. Lower for work a
+  check proves, higher where a mistake is costly or the reasoning is long.
+- **Up one step:** a task that failed or needed an avoidable extra round continues one tier or
+  effort higher; update its `Run:` line with the reason.
+- **Limits** in the profile win (section 8, "Run limits"). Otherwise only the task decides,
+  never how much of the plan's usage limit is left. Extra spending stays the owner's.
+- **No such level** in this runtime: use the nearest and record it: `Run: strong/xhigh (ran
+  high), <reason>`. Record the same way when the level that really applied is another one.
+- **A same-session Next** keeps the session's model and effort: set them for the new issue
+  first (below), or give it a fresh session.
+
+How to apply it on Claude Code (tool descriptions, Claude Code docs, and transcripts of
+November 2026):
+
+| What | How | What really applies |
+|---|---|---|
+| Session, at start | `start_session` `model`, `effort` | Capped at the starter's own: of 87 starts that asked `high` from a `medium` session all ran `medium`, with no error; the 2 that asked `low` ran `low`. `model` is "same family or cheaper", anything higher is ignored |
+| Session, after the start | `set_session_effort`, `set_session_model`; a level above yours may need the owner's approval | Took effect from the session's next model call, in the running turn, in 3 of 3 raises `medium` to `high`. So for a level above yours: start, raise it at once, alone in its own message (when the app's hook rewrites the input and auto mode refuses, send exactly that input once more); refused: record the real level |
+| Subagent | Agent tool `model`, `effort`, passed on every call (this line is the instruction the tool asks for before setting `effort`) | Both override the definition; `effort` survives a resume. `model` confirmed in transcripts; an `effort` other than the parent's is `UNVERIFIED` |
+| Agent definition | `agents/*.md` sets neither | Without `model` the agent inherits the coordinator's; without `effort` on another model the session's level is not guaranteed. So pass both |
+
+`get_session` `effort` shows the level that applies. On Antigravity use what `swarm` and
+`invoke_subagent` offer (`UNVERIFIED` which levels); without a choice, record what ran.

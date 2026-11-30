@@ -1,7 +1,6 @@
 ---
 name: oneoff-builder
 description: One-off worker for self-contained one-round work (docs, fixtures, investigations, audits, version bumps, codemods, small fixes) outside the risk areas, per the kit's delegation split. Works in its own worktree, commits every step, pushes its own branch, opens a PR into the integration branch and reports in at most 6 lines. Also the fallback for a unit brief when sessions cannot be started.
-model: sonnet
 subagent: true
 mainAgent: false
 ---

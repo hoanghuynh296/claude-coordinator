@@ -22,13 +22,15 @@ Start the named milestone or stretch of work. Reread `references/pitfalls.md`.
    - Split first: per issue, subagent or session by the delegation split
      (`references/sessions.md`, "Subagent or session"; the profile's `Delegation:` line wins).
      Self-contained one-round work outside the risk areas, under about 150k: a background
-     `oneoff-builder` (own worktree `<unit>/.claude/worktrees/builder-<name>`); feature issues,
+     `oneoff-builder` (model and effort passed per the `Run:` line; own worktree `<unit>/.claude/worktrees/builder-<name>`); feature issues,
      risk areas, `Draft: required` UI and multi-round work: a session, as below.
    - `standing` units with a live session: one message with its next ONE issue, if it is
      standing by. An agent with a PR in review gets its next issue in the merge notice
      (`PR #<n> merged. Next: #<m>`, `review-merge.md` step 9), not before.
    - `standing` units without a session, and `per-issue` units: start a fresh session, named
-     per the profile, with the profile's model and effort for this runtime, background from
+     per the profile, with the issue's `Run:` tier and
+     effort (`references/roles.md`, "Model and effort": a level above yours is raised right
+     after the start; a missing line you add first), background from
      `references/templates/unit-brief.md` (plus `platform-brief.md` / `qa-brief.md`), prompt =
      the link of its one issue. Start each in its own worktree and detach it to the top level right away
      (`mcp__ccd_session_mgmt__detach_session`); if that is refused, the brief tells the agent

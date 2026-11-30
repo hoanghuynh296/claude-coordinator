@@ -20,6 +20,8 @@ Say what evidence the PR must carry.>
 - In: <paths or areas>
 - Out: <what not to touch or solve here>
 
+Run: <light | standard | strong>/<effort>, <reason>
+
 Draft: <required | not needed>   (UI units under the `ui-product` pack only; omit elsewhere)
 
 ## Depends on
@@ -37,5 +39,7 @@ Rules for the writer:
 - A UI unit under the `ui-product` pack: the `Draft:` line is required. New screen, layout
   change, or multi-step flow → `Draft: required`; otherwise `Draft: not needed`
   (`packs/ui-product.md`, "A draft before the build").
+- `Run:` is the coordinator's pick, effort `medium` unless the task says otherwise
+  (`references/roles.md`, "Model and effort").
 - Anything that needs the owner (a secret, a purchase, a device) is listed under "Depends
   on" and also in the owner queue of `COORDINATION.md`.

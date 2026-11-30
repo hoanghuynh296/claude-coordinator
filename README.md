@@ -264,6 +264,16 @@ lane jobs; run it locally with the template path when a change touches `bootstra
 ## Changes
 
 - **Unreleased**
+  - Model and effort by tier (#94): the coordinator picks `Run: <tier>/<effort>, <reason>` per
+    task (`light`, `standard`, `strong`; effort `medium` by default) and maps the tier to its
+    runtime; the kit names no model and both agents' definitions dropped theirs. The PROFILE
+    template has a "Run limits" line instead of the model column; `roles.md`, "Model and effort",
+    says what each way of setting the effort really gives (a session start is capped at the
+    starter's level, so a higher one is set right after). **Behaviour change:** the Reviewer and
+    the one-off builder called without a model now run on the coordinator's. **Upgrade (each
+    profile):** nothing is forced, an old model column stays valid as a limit; at its next edit
+    move what is a real limit to "Run limits" and drop the rest. Standing briefs: "Run:" for
+    "Model:".
   - `merge-pr.sh` closes the linked issues after a merge into a non-default base (#90):
     `closingIssuesReferences` is empty there, so it also reads the PR body for `close[sd]`,
     `fix(es|ed)` and `resolve[sd]` with `#N` or `owner/repo#N` (several per body; not in code
