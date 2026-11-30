@@ -72,7 +72,10 @@ working day, before every handover, and whenever the ledger feels wrong.
     - **Each unit repo:** `.claude/lean-tools.lock.json` is committed on the integration branch
       (`git -C <unit> fetch -q origin && git -C <unit> cat-file -e
       origin/<integration>:.claude/lean-tools.lock.json`) and the unit's row in `PROFILE.md`
-      names its Tools groups. Either missing → a finding: report `<unit>: no lean tools
+      names its Tools groups. Report also a main checkout without it (`git -C <unit> cat-file -e
+      HEAD:.claude/lean-tools.lock.json`): desktop worktree sessions read their settings there, so
+      it needs a fast-forward (`references/profile.md`, "Tools"; no saving is claimed on the
+      desktop, #91). Lock or row missing → a finding: report `<unit>: no lean tools
       (hoanghuynh296/claude-coordinator#56)` and open the PR of README "Changes", "Upgrade to
       0.14.0" step 6 (defaults per unit kind: `references/profile.md`, "Tools"), with
       `--adopt-existing` when `settings.json` already holds catalog entries. And `git config coordinator.reportTo` is set in its clone (missing →

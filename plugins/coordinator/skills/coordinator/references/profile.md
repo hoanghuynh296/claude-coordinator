@@ -54,8 +54,8 @@ coordinator watches before merging; they may be the same checks.
 
 **Tools.** The optional tool groups each unit's agents keep (`scripts/agent-tools.json`:
 `browser`, `ios-simulator`, `semi-design`, `chrome`, `computer-use`, `cloudflare`, `office`,
-`docs`, `artifacts`, `desktop-extras`, `connectors`); everything else is off, which cuts the start cost
-of every agent call (every enabled tool's schema is loaded into each call). Owner-approved
+`docs`, `artifacts`, `desktop-extras`, `connectors`); everything else is off where
+the session reads the settings (below). Owner-approved
 defaults, written in the unit row's "Tools" cell (an older profile's `Tools:` line under the
 table stays valid until its next edit):
 
@@ -72,7 +72,17 @@ keys are Claude Code's; that they change nothing for an Antigravity worker is `U
 saving is claimed there. `install-guards.sh --tools "<groups>" <unit-dir>` merges the rules into the repo's
 `.claude/settings.json` (other keys kept, idempotent; what it adds is recorded in
 `.claude/lean-tools.lock.json` and only that is ever removed); commit both files through a PR
-so every new worktree gets them (a session that already runs keeps its tools until it rotates). Bash (`gh`, `git`), the file tools, the session and PR tools and the
+(a session that already runs keeps its tools until it rotates).
+*Where it applies (#91).* A CLI session reads the settings of its own worktree. A desktop worktree
+session reads them from the root of the repo's **main checkout**, whatever its worktree holds: the
+set applies there only while the main checkout is on a commit that has both files, so
+fast-forward it after the merge (dirty or on another branch: the owner queue) and rotate. Without
+effect: `disableClaudeAiConnectors` in a desktop session (the app delivers connectors itself;
+disconnect one at claude.ai, for the whole account) and `skillOverrides` on a plugin's skills
+anywhere (`enabledPlugins` false turns the whole plugin off). `UNVERIFIED` on the desktop: deny
+rules for the app's own in-process servers (browser, simulator, computer use, terminal),
+`anthropic-skills:*` overrides, the `cloudflare@synced` entry (documented, not run). No desktop
+saving is claimed. Bash (`gh`, `git`), the file tools, the session and PR tools and the
 coordinator plugin are never turned off.
 
 **Release authority.** `owner` or `coordinator`, per unit. Typical: the owner releases what
