@@ -19,9 +19,11 @@ Review and merge the named pull request. Read the unit's row and the
    moved: wait for the agent's next report), `timeout`, `no-checks` or `error`. Then go on
    with steps 3 to 5 in parallel; do not wait for CI to review. Already green in step 1's
    `statusCheckRollup` for the reported head → no watch needed.
-   - An infra failure (a failed post step, or cancelled with every step green) is rerun once by
-     the watch itself; a second one ends `red: infra ...`. For one workflow run (an evidence
-     build started by `workflow_dispatch`) use `ci-watch.sh <owner/repo> --run <run-id>`.
+   - A proven infra failure (only a post step failed, or cancelled after every step) is rerun
+     once by the watch itself, for a `pull_request` run on the reported head; otherwise it ends
+     `red: <checks> [infra, not rerun: <why>]`: decide yourself whether to rerun. For one
+     workflow run (an evidence build started by `workflow_dispatch`) use
+     `ci-watch.sh <owner/repo> --run <run-id>`; it never reruns.
    - `red` → one message to the agent: the failing checks and the link (skip it if Auto-fix
      already woke the agent on this failure). It fixes, reports "PR ready" again; start a new
      watch for the new head.
