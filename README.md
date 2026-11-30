@@ -209,6 +209,7 @@ id and must register again.
 | `prune-worktrees.sh <root>... (--sessions <file> \| --no-session-check) [--apply] [--min-age-hours N] [--discard <glob>]...` | remove finished agent worktrees (`.claude/worktrees/*`) under the roots: only a registered, unlocked worktree with no change for N hours (default 6), a clean `git status` (or only changes matching `--discard`), HEAD in a remote branch, and (`--sessions`: the `list_sessions` JSON) no live session in it or on its branch and no open PR for its branch (`gh`; a failed lookup keeps it). `git worktree remove`, branches kept, stray folders reported and kept; prints the space freed. Dry run unless `--apply` |
 | `check-context.sh [--role coordinator\|agent] [--profile PROFILE.md\|ledger] [--soft N] [--hard N] [--window N] [--porcelain] [session...]` | context size per session from its transcript, with the threshold it used and a level: `334k / soft 300k: SOFT`. `ok`, `SOFT` (finish the current issue, then rotate) or `HARD` (rotate now). Role: a session titled `Coordinator: …` is a coordinator (soft 300k, hard 450k), any other an agent (250k / 400k); `--role` (or `--coordinator`) sets it for all. `--profile` reads the thresholds from the ledger's PROFILE Budgets (values it does not give keep the defaults). `SOFT_AT`, `HARD_AT` (agents only), then `--soft`, `--hard` (everyone) win over both. `--window` / `CONTEXT_WINDOW` caps soft at 50% and hard at 75% of the context window; one run per model group. `--porcelain`: `<session> <tokens> <soft> <hard> <level>` per session, for scripts |
 | `token-report.py <transcript dir \| session.jsonl> [--top N] [--json]` | where a session and its subagents spent tokens: calls, input, cache writes and reads, output, a weighted share, tool calls by tool, largest tool results; read-only (procedure `token-audit.md`) |
+| `process-report.py fetch \| report ...` | one window of one product repo: cost per issue (or not attributable, with the reason), share above 250k, model and real effort per session, review rounds and hand-written size per PR; numbers and ids only (`procedures/token-audit.md`, "Process baseline") |
 | `bootstrap.sh <owner/repo> <dir> ...` | the single-repo SaaS starting point: repo from a template (default `hoanghuynh296/agent-project-template`, which is private: pass `--template <your repo>`), placeholders, `develop`, labels, ledger, branch protection that requires the jobs of the new repo's `ci.yml` (the template's lane jobs, which always report; `--check` adds more; rerun after removing a lane). `--ledger-only` creates just the ledger; `--dry-run` prints every action |
 
 ## Layout
@@ -242,6 +243,7 @@ bash tests/merge-pr-test.sh        # merge-pr.sh with a fake gh: refusals, flags
 bash tests/ledger-lint-test.sh     # every lint rule; a fresh ledger passes
 bash tests/ledger-commit-test.sh   # ledger-commit.sh against a local bare origin: push, rebase, conflict, refused push, lint errors, hook, product files left out, extra paths
 bash tests/token-report-test.sh    # token-report.py on a fixture session with a subagent
+bash tests/process-report-test.sh  # process-report.py on fixtures: multi-issue session, streamed and forked duplicates, effort change, missing usage, rounds, PR sizes, window
 bash tests/pre-push-guard-test.sh  # merged, closed and open PRs with a fake gh; install-guards
 bash tests/bootstrap-test.sh [template-dir]   # full bootstrap against local bare repos and a fake gh; required checks
 bash tests/structure-test.sh       # commands, procedures and the skill agree; listing text fits the cap; key rules present
@@ -260,6 +262,13 @@ agent-project-template, so `bootstrap-test.sh` runs there against a minimal temp
 lane jobs; run it locally with the template path when a change touches `bootstrap.sh`.
 
 ## Changes
+
+- **Unreleased**
+  - `process-report.py` measures the agent process per issue and per PR, for a baseline before a
+    process change (#92): cost per issue, share above 250k context, model and real effort from the
+    transcript, review rounds, PR size. It counts a forked session's copied messages once and skips
+    the assistant copies in `api-request-blob` rows. `token-report.py` is unchanged. Test
+    `process-report-test.sh`. **Upgrade:** none.
 
 - **0.14.0** (2026-11-29): coordinator cost, and upgrades and parity, in one release (the release
   groups "Coordinator cost" and "Upgrades and parity"; there is no 0.13.0). To upgrade a project,
