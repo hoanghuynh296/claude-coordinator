@@ -12,6 +12,8 @@ so expensive?").
    for this coordinator session (its transcript and `<session>/subagents/`) and for each
    agent session of the period. The transcript directory is the Claude Code project folder
    of the working directory (`~/.claude/projects/<slug>/`). Keep the output summary only.
+   For a cost per issue, the share above 250k, the model and real effort, review rounds and PR
+   sizes of one window, see "Process baseline" below.
 2. **Read the numbers.** Share per session (coordinator vs builders vs reviewers); calls per
    session and context size (cache reads); cache rewrites (`cache_write` far above the
    others means a resumed or idle session); tool calls by tool (`Poll`, `Bash`, `Read`); the
@@ -33,3 +35,32 @@ so expensive?").
    general rules added (plugin PR link), the project rules added, and the expected saving.
    Anything that changes models or spending is the owner's decision: ask before applying it.
 6. Commit the ledger (`ledger-commit.sh`).
+
+## Process baseline (`process-report.py`)
+
+Measure before a process change, then again after it, with the same command. One product repo at
+a time; both bounds of the window are UTC and in the past, so the run can be repeated.
+
+```sh
+python3 -I <plugin>/scripts/process-report.py fetch <owner/repo> --since <a week before> --out <scratch>/prs.json
+python3 -I <plugin>/scripts/process-report.py report ~/.claude/projects/<slug of the repo>* \
+  --since <ISO, Z> --until <ISO, Z> --prs <scratch>/prs.json [--json]
+```
+
+- `prs.json` holds titles, branches and paths: keep it out of git. The report holds numbers, PR and
+  issue numbers, short session ids and models only.
+- **Cost** is the list-price equivalent in USD (the script's `PRICES`), for comparing. A model
+  without a price is listed under `unpriced_calls` at cost 0; add it and run again.
+  `token-report.py` keeps its own fixed weights, so do not mix the two figures.
+- **Issue**: the session title when the call was made, so a same-session Next is split. No issue,
+  several, or a title that disagrees with the branch's PR goes to "not attributable", with the
+  reason. A coordinator's own cost is always there; its Reviewer goes to the PR's issue. Issues +
+  not attributable = total.
+- **Compare** issues of the same `kind` (feature or fix / hand-written lines: S to 200, M to 600,
+  L to 1500, XL) and leave out `partial` ones (work outside the window).
+- **PR size**: additions + deletions. Generated = lockfiles, generated / snapshot / dist / vendor
+  folders, `*.gen.*`, `*.min.*`, `.snap .csv .tsv .jsonl .svg .map`, `openapi.json` (`--generated`
+  adds a pattern). Tests count. Release and back-merge PRs are excluded by title or branch.
+- **Review rounds**: Reviewer subagents launched or resumed on a commit not reviewed before. **Ready
+  heads**: distinct head SHAs reported "PR ready"; it also rises for a red CI or a merge of the base.
+  Reviews done in a session of their own, or on Antigravity, are not seen.

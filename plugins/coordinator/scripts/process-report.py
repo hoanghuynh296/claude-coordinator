@@ -343,6 +343,7 @@ def report(a):
     if a.json:
         print(json.dumps(out, indent=1))
         return
+    runs_of = lambda e: ", ".join(f"{k} ({v['calls']})" for k, v in e["runs"].items())
     for part in ("data", "summary"):
         print(f"## {part}  {' .. '.join(out['window'])}")
         for k, v in out[part].items():
@@ -355,6 +356,11 @@ def report(a):
     for r in out["prs"]:
         if not r["excluded"]:
             print(f"| {r['pr']} | {r['hand_lines']} | {r['generated_lines']} | {r['review_rounds']} | {r['ready_heads']} |")
+    print("\n| session | role | issues | model/effort (calls) | max context | cost |\n|---|---|---|---|---|---|")
+    for e in out["sessions"]:
+        if e["kind"] == "main":
+            print(f"| {e['id']} | {e['role']} | {' '.join(map(str, e['issues']))} | "
+                  f"{runs_of(e)} | {e['max_context']} | {e['cost']:.2f} |")
     print("\nNot attributable:")
     for e in out["not_attributable"]:
         print(f"- {e['id']}: {e['cost']:.2f}, {e['reason']}")
