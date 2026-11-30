@@ -286,13 +286,14 @@ assert m and "ReadNotifications" in m[0] and "FetchInboxMessage" in m[0]
 PY3
 grep -q '^- \*\*0\.11\.0\*\*' "$root/README.md" && grep -q '^- \*\*0\.11\.1\*\*' "$root/README.md" && grep -q '^- \*\*0\.12\.0\*\*' "$root/README.md" && grep -q '^- \*\*0\.14\.0\*\*' "$root/README.md" && grep -q '"version": "0.14.0"' "$plugin/.claude-plugin/plugin.json" \
   && ok "README changelog and plugin.json at 0.14.0" || bad "0.14.0 missing from README or plugin.json"
-# Agents keep their Claude Code frontmatter (#40): Claude tool names, read-only Reviewer, model.
-python3 -I - "$plugin" <<'PY4' && ok "agents keep Claude Code frontmatter" || bad "agent frontmatter lost its Claude Code tools or model"
+# Agents keep their Claude Code frontmatter (#40): Claude tool names, read-only Reviewer, no model.
+python3 -I - "$plugin" <<'PY4' && ok "agents keep Claude Code frontmatter" || bad "agent frontmatter lost its Claude Code tools or names a model"
 import os, sys
 fm = lambda n: open(os.path.join(sys.argv[1], "agents", n)).read().split("---")[1]
 r, b = fm("reviewer.md"), fm("oneoff-builder.md")
-assert "tools: Read, Grep, Glob, Bash" in r and "disallowedTools: Edit, Write" in r and "model: opus" in r
-assert "\ntools:" not in b and "model: sonnet" in b
+assert "\nmodel:" not in r + b and "\neffort:" not in r + b  # inherit (#94)
+assert "tools: Read, Grep, Glob, Bash" in r and "disallowedTools: Edit, Write" in r
+assert "\ntools:" not in b
 PY4
 # Same-session next issue (0.9.0): the strict conditions are stated where the coordinator and the agent read them.
 for f in references/procedures/review-merge.md references/templates/unit-brief.md; do
@@ -461,15 +462,41 @@ ids=$(cd "$plugin" && grep -rnE 'C-[0-9]{3}' skills agents commands hooks script
   | grep -v '^skills/coordinator/references/templates/' || true)
 [ -z "$ids" ] && ok "kit text cites no project decision id (C-0xx)" \
   || { bad "kit text cites a project decision id"; echo "$ids" | sed 's/^/  /'; }
-# Model per runtime and owner merges (#58): the template's unit table names a model per runtime
-# and the Flow line defaults to none; profile.md explains both; SKILL item 6 limits owner merge
-# asks to that line; audit flags the asks the profile does not back.
-has references/templates/PROFILE.md 'Claude: <model>, <effort>; Antigravity: <model>' \
-  && ok "PROFILE template: model per runtime in the unit table" || bad "PROFILE template lacks the model per runtime"
+# Tiers (#94): the kit names no model. Only full format ids in quotes (claude-x-n) inside scripts
+# are allowed: they are a runtime's transcript format (process-report.py prices).
+names=$(cd "$root" && python3 -I - <<'PY5'
+import os, re
+bad = re.compile(r"(?<![a-z])(opus|sonnet|haiku|fable|mythos)(?![a-z])|(?<![a-z])claude-[0-9]|(?<![a-z])(gemini|gpt)[ -]([0-9]|pro|flash|oss)", re.I)
+files = ["README.md"]
+for d, _, fs in os.walk("plugins"):
+    files += [os.path.join(d, f) for f in fs if not f.endswith(".pyc")]
+for f in sorted(files):
+    for n, line in enumerate(open(f, encoding="utf-8"), 1):
+        if "/scripts/" in f:
+            line = re.sub(r'"claude-[a-z0-9.-]+"', '""', line)
+        if bad.search(line):
+            print(f"{f}:{n}: {line.strip()[:100]}")
+PY5
+) && [ -z "$names" ] && ok "kit names no model" || { bad "kit names a model (use a tier: light, standard, strong)"; echo "$names" | sed 's/^/  /'; }
+has references/roles.md '## Model and effort' && has references/roles.md 'Run: <tier>/<effort>, <reason>' \
+  && has references/roles.md 'one tier or effort higher' && has references/roles.md 'set_session_effort' \
+  && has references/roles.md 'use the nearest and record it' && has references/roles.md 'never how much of the plan' \
+  && ok "roles.md: tiers, effort, escalation, the way effort takes effect" || bad "roles.md lacks part of Model and effort"
+has references/templates/task-issue.md 'Run: <light | standard | strong>/<effort>, <reason>' \
+  && ok "issue template has the Run line" || bad "issue template lacks the Run line"
+for f in references/procedures/ticket.md references/procedures/milestone-start.md references/procedures/review-merge.md references/token-economy.md; do
+  has "$f" '"Model and effort"' && ok "$f points at Model and effort" || bad "$f does not point at Model and effort"
+done
+has references/templates/PROFILE.md 'Run limits: <none' && ! has references/templates/PROFILE.md '<model>' \
+  && ok "PROFILE template: run limits, no model column" || bad "PROFILE template lacks run limits or still has a model cell"
+has references/profile.md 'stay valid as that project' \
+  && ok "profile.md keeps older model cells valid as limits" || bad "profile.md drops older model limits"
+# Owner merges (#58): the Flow line defaults to none; profile.md explains it; SKILL item 6 limits
+# owner merge asks to that line; audit flags the asks the profile does not back.
 has references/templates/PROFILE.md '- Owner approves merges into: none\. ' \
   && ok "PROFILE template: Owner approves merges into: none" || bad "PROFILE template lacks 'Owner approves merges into: none.'"
-has references/profile.md 'Antigravity: <model>' && has references/profile.md 'Owner approves merges into: none | <branch>' \
-  && ok "profile.md explains model per runtime and owner merges" || bad "profile.md lacks model per runtime or owner merges"
+has references/profile.md 'Owner approves merges into: none | <branch>' \
+  && ok "profile.md explains owner merges" || bad "profile.md lacks owner merges"
 has SKILL.md "Owner approves merges into:\` names (default none)" \
   && ok "SKILL: owner merges only where the profile names the branch" || bad "SKILL lacks the owner-merge line"
 has references/procedures/audit.md 'Owner merge asks:\*\*' && has references/procedures/audit.md 'does not name' \

@@ -13,7 +13,7 @@ Ask the owner these questions together, numbered, nothing else:
 3. Stack and constraints: languages, hosting, where builds and tests can run, what must not
    cost money.
 4. First stretch: what is in scope now, what is explicitly later.
-5. Working rules: who releases what, what only you decide, language, budget and usage limits,
+5. Working rules: who releases what, what only you decide, language, budget,
    repo `owner/name` and local folder.
 
 ## Step 2 - draft the plan and the profile

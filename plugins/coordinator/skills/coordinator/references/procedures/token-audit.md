@@ -21,7 +21,7 @@ so expensive?").
 3. **Find the causes.** For each top item ask: was it a round-trip that one call could have
    done, an output that should have been a summary, a wait past the cache, a rediscovery the
    brief could have prevented, a blocked or repeated run, mechanical work done by hand, or a
-   task on a bigger model than it needed. Check `references/token-economy.md` first: a cause
+   task on a higher tier or effort than it needed. Check `references/token-economy.md` first: a cause
    it already covers means the rule was not followed (fix the brief or the procedure that let
    it happen), not that a new rule is needed.
 4. **Sort the fixes.**
@@ -29,11 +29,11 @@ so expensive?").
      Open a PR on the plugin repo (`references/token-economy.md`, the procedure or template it
      belongs to, a script or a guard when a machine can enforce it; README "Unreleased").
    - **Project** (this stack, these tests, these tools, these numbers): the profile, section 8
-     "Token economy" (models per task type, local test commands, the "Known" list for briefs),
+     "Token economy" (local test commands, the "Known" list for briefs),
      with a DECISIONS row. Update the unit brief files the ledger keeps.
 5. **Report to the owner** in at most 10 lines: the top three costs with their share, the
    general rules added (plugin PR link), the project rules added, and the expected saving.
-   Anything that changes models or spending is the owner's decision: ask before applying it.
+   Anything that changes a run limit or spending is the owner's decision: ask before applying it.
 6. Commit the ledger (`ledger-commit.sh`).
 
 ## Process baseline (`process-report.py`)
