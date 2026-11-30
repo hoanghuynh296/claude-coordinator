@@ -115,7 +115,7 @@ Read before starting a stretch of work. Each entry: what went wrong, then the fi
 30. **Nested chains on rotation.** Each session started by another nested under it; rotations
     built chains (coordinator under coordinator, agent under replaced agent), and archiving a
     parent archived its side sessions. → All sessions are top-level peers: the starter detaches
-    each one right away; a replacement is never started by the session it replaces; agents
+    each nested one right away; a replacement is never started by the session it replaces; agents
     report by message to "Coordinator: <project>".
 31. **Both sides waited after a merge.** An agent reported "PR ready, next #50" and ended its
     turn; the coordinator merged and, as the kit then said, told it nothing. Agent sessions run
@@ -155,5 +155,5 @@ Read before starting a stretch of work. Each entry: what went wrong, then the fi
     owner-queue item each (coordination review 2026-11-18). → One archive procedure
     (`sessions.md`): a second call, then "<name> (old)" and ONE owner-queue line "Archive
     finished sessions: <names>". `audit` checks that line and that no "(old)" session is still
-    working. The archive call also goes alone in its own message: the hook's rewrite voids the
-    verdict of every call sent with it (67 of 108 refusals in a week, review 2026-11-28).
+    working. The archive call goes alone in its own message (`sessions.md`): the hook's rewrite voids the verdict of
+    every call sent with it (67 of 108 refusals in a week, review 2026-11-28).

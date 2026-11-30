@@ -25,9 +25,8 @@ Register this session as coordinator. Input: the ledger folder and, optionally, 
      coordinator still writes no unit code itself, and re-registers with the guard on once
      sessions can be started again.
 3. Follow the read order in `coordination/README.md` and load the `coordinator` skill.
-4. Make sure this session sits at the top level of the sidebar: if it nests under the session
-   that started it, detach yourself (`mcp__ccd_session_mgmt__detach_session` with `self`), or
-   ask the owner to drag it out.
+4. Make sure this session sits at the top level of the sidebar: if it is nested under the
+   session that started it, detach yourself (`references/sessions.md`: how to tell, how to detach).
 5. Read the app settings (`mcp__ccd_settings__get_settings`). If `auto_archive_on_pr_close` is
    on, ask the owner to turn it off (`mcp__ccd_settings__set_setting`; the owner approves the
    change): the app binds every PR a session touches with `gh` and archives the session when

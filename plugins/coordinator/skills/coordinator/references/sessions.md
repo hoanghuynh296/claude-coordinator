@@ -9,14 +9,15 @@ merge notice's form live in `procedures/review-merge.md` step 9 (coordinator) an
 ## Placement and names
 
 - **All sessions are top-level peers.** Every session of the project sits at the top level of
-  the sidebar; none nests under another. Whoever starts a session (the coordinator starting an
-  agent or its own replacement) detaches it to the top level right away
-  (`mcp__ccd_session_mgmt__detach_session`, the sidebar's "Detach to top level"). Nested
-  sessions build a chain on every rotation, and archiving a parent archives everything under it.
-  Start each agent in its own worktree: a side session that shares another's worktree cannot be
-  detached. A session the starter could not detach detaches itself (`detach_session` with
-  `self`); if that is refused too, ask the owner to drag it out. A session nested under you
-  that you started: detach it.
+  the sidebar; none nests under another (a chain on every rotation; archiving a parent archives
+  everything under it). A session is nested when `mcp__ccd_session_mgmt__get_session` with
+  `self` shows a `parentSessionId` and no `detached: true`; a starter sees the same in the
+  session listing's family, and the sidebar shows it indented. Detach a nested session and
+  only that: the starter does it right away (`mcp__ccd_session_mgmt__detach_session`, the
+  sidebar's "Detach to top level"); a session already at the top level needs no call. Start each
+  agent in its own worktree: a side session that shares another's worktree cannot be detached.
+  A session the starter could not detach detaches itself (`detach_session` with `self`); if
+  that is refused too, ask the owner to drag it out.
 - A detached agent sends no turn-end note to the coordinator, so it reports by message
   (below).
 - A replacement is never started by the session it replaces. An agent's replacement is started
@@ -38,10 +39,11 @@ merge notice's form live in `procedures/review-merge.md` step 9 (coordinator) an
   archives that agent's session; a `standing` session is archived only when it is replaced.
   Fallback while the setting is still on: after each merge, `mcp__ccd_pr__get_status` and
   `mcp__ccd_pr__unbind_pr` for any PR bound to you.
+- **Calls that reach outside the session** (archive; a push or a message whenever the app's hook
+  rewrites its input) go alone in its own message, never in parallel with other calls: the
+  rewrite voids auto mode's verdict on every call sent with it. Other calls need no such care.
 - **Archive procedure** (used wherever this kit says "archive"): call
-  `mcp__ccd_session_mgmt__archive_session` alone in its own message, never in parallel with
-  other calls (the app's hook rewrites its input, which voids auto mode's verdict on every call
-  sent with it); if it is refused with a rewritten input (the app's
+  `mcp__ccd_session_mgmt__archive_session` alone in its own message; if it is refused with a rewritten input (the app's
   hook rewrites it, and auto mode then refuses the first call), call once more with exactly that
   input; if it is still refused, rename the session "<name> (old)" (`set_session_title`) and add
   it to ONE owner-queue line "Archive finished sessions: <names>" (one line for all, never one

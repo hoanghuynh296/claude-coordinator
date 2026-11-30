@@ -3,7 +3,6 @@ name: reviewer
 description: Independent read-only reviewer for risky or large PRs. Give it the repo, PR number, issue link, the risk area and the checklist packs that apply (from the project's PROFILE.md); it returns a verdict and ranked findings in at most 15 lines. Mandatory where the profile says so.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, MultiEdit, NotebookEdit
-model: opus
 subagent: true
 mainAgent: false
 ---

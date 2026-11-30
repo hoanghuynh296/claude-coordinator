@@ -264,6 +264,21 @@ lane jobs; run it locally with the template path when a change touches `bootstra
 ## Changes
 
 - **Unreleased**
+  - Model and effort by tier (#94): the coordinator picks `Run: <tier>/<effort>, <reason>` per
+    task (`light`, `standard`, `strong`; effort `medium` by default) and maps the tier to its
+    runtime; the kit names no model and both agents' definitions dropped theirs. The PROFILE
+    template has a "Run limits" line instead of the model column; `roles.md`, "Model and effort",
+    says what each way of setting the effort really gives (a session start is capped at the
+    starter's level, so a higher one is set right after). **Behaviour change:** the Reviewer and
+    the one-off builder called without a model now run on the coordinator's. **Upgrade (each
+    profile):** nothing is forced, an old model column stays valid as a limit; at its next edit
+    move what is a real limit to "Run limits" and drop the rest. Standing briefs: "Run:" for
+    "Model:".
+  - Text clean-ups (#95): a session is detached only when it is nested (`get_session` with `self`
+    shows `parentSessionId` and no `detached: true`); the rule lives in `sessions.md`, the other
+    files link. Calls that reach outside the session go alone in their own message only where the
+    app's hook rewrites them (`sessions.md`). The unit brief gets a short macOS shell note (zsh
+    globs, BSD `sed`/`date`, bash 3.2). **Upgrade:** none; re-paste the unit brief to take the note.
   - `merge-pr.sh` closes the linked issues after a merge into a non-default base (#90):
     `closingIssuesReferences` is empty there, so it also reads the PR body for `close[sd]`,
     `fix(es|ed)` and `resolve[sd]` with `#N` or `owner/repo#N` (several per body; not in code

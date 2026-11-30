@@ -12,12 +12,9 @@ Last reviewed: {{DATE}}
 
 ## 2. Units
 
-| Unit | Repo / path | Owns | Model per runtime | Tools | Session | Gate (must be green to merge) | Released by | Release |
-|---|---|---|---|---|---|---|---|---|
-| <name> | <owner/repo or dir/**> | <what> | Claude: <model>, <effort>; Antigravity: <model> | <none, or groups kept> | <standing or per-issue> | <CI check that must be green, e.g. CI `tests` green; manual check if any> | <owner or coordinator> | <by feature group; ceiling 2 weeks or 15 PRs> |
-
-Model per runtime: each runtime names its own model (Antigravity runs no `claude-*` model);
-write "Antigravity: not used" when the unit never runs there.
+| Unit | Repo / path | Owns | Tools | Session | Gate (must be green to merge) | Released by | Release |
+|---|---|---|---|---|---|---|---|
+| <name> | <owner/repo or dir/**> | <what> | <none, or groups kept> | <standing or per-issue> | <CI check that must be green, e.g. CI `tests` green; manual check if any> | <owner or coordinator> | <by feature group; ceiling 2 weeks or 15 PRs> |
 
 Release: by feature group (large = its own group, released whole with migration notes; small
 = rides with the open group or a patch batch; urgent fix = patch at once). The ceiling is a
@@ -32,7 +29,7 @@ groups. An agent that misses a tool reports "blocked: need tool <group>".
 
 Agent session names: "Agent: <unit>" (per-issue: "Agent: <unit> #<issue>").
 Every session sits at the top level of the sidebar, each agent in its own worktree: whoever
-starts a session detaches it right away. Agents report by message to "Coordinator:
+starts a session detaches it right away if it is nested (`references/sessions.md`). Agents report by message to "Coordinator:
 {{PROJECT_NAME}}" (PR ready, blocked or decision needed, handover written), each report
 ending `Context: <k tokens>`. "PR ready" goes out on push (the first line of the report starts with `PR ready:`), once the local gate (lint and
 tests) is green, with the head SHA and the CI state then (pending, green or red); agents never
@@ -47,7 +44,7 @@ merge, sends the author `PR #<n> merged. Next: <issue | handover | stand by | do
 | Role | On? | Who / how |
 |---|---|---|
 | Owner | yes | {{OWNER}} |
-| Coordinator | yes | session "Coordinator: {{PROJECT_NAME}}", Claude: <model>; Antigravity: <model> |
+| Coordinator | yes | session "Coordinator: {{PROJECT_NAME}}" |
 | Platform | <yes or no> | <unit and what it owns, or why not needed> |
 | QA | <yes or no> | <per milestone, or why not needed> |
 | Reviewer | yes | subagent `coordinator:reviewer`; mandatory for the risk areas in section 6 |
@@ -106,14 +103,14 @@ Everything else goes through an issue for the owning unit.
 - <Agents per model, if they differ. A small window caps an agent's soft at 50% and hard at 75%
   of it: a 200k window gives soft 100k, hard 150k.>
 - Same-session cap (`per-issue` units): <175k>. A same-session next issue only under it.
+- Run limits: <none | <unit>: at least <tier> | <unit>: Antigravity not used>. The coordinator
+  picks tier and effort per task (`references/roles.md`, "Model and effort") within them.
 - Delegation: <the kit's default split | <unit>: sessions only | <unit>: subagent for <kinds>>.
 - Reports: at most <6> lines. Reviewer: at most 15 lines.
 - `COORDINATION.md`: at most <80> lines.
 - No ack-only or status-ping messages. One batched message per agent per round. The merge
   notice is not a ping: it is the only thing that starts an agent's next step.
 - Token economy (`references/token-economy.md`; measured with the token audit):
-  - Models per task type: <strong model> for behaviour, layout, contracts; <cheaper model> for
-    re-reviews of small fix commits, release bumps, generated docs, codemods, probes.
   - Local gate per issue: <fast gate command> plus the tests of what changed
     (<how to run one spec>); the full suite is CI's job.
   - Known (copied into every brief): <flaky tests and how to treat them>, <tool limits>,

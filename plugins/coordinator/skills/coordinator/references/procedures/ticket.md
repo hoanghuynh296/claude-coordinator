@@ -9,7 +9,8 @@ Create one task issue for the unit and goal that were given.
    the contract issue comes first and the others say "depends on #<n>".
 2. Write the body from `references/templates/task-issue.md` into a scratchpad file: goal,
    acceptance criteria as observable outcomes, the checks that prove it (the unit's gate plus
-   anything specific), scope in and out, dependencies, notes. Write for a reader who has not
+   anything specific), scope in and out, the `Run:` line (`references/roles.md`, "Model and effort"; your
+   pick, no owner question), dependencies, notes. Write for a reader who has not
    seen this conversation. For a unit under the `ui-product` pack, set the `Draft:` line:
    a new screen, a layout change, or a multi-step flow → `Draft: required`; a copy, bug,
    spacing or token fix, a design-system sync, or a change that follows an approved draft →
