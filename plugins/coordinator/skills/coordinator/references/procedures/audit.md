@@ -20,6 +20,11 @@ working day, before every handover, and whenever the ledger feels wrong.
    ceiling (default 2 weeks or 15 PRs) and still receiving feature issues? Stop them; split
    the group and release what is complete and verified, or finish the group. A group that
    is complete and unreleased is the next item.
+   **Reviews due** (`ROADMAP.md`; the lint warns about the rows): for each row past its date,
+   review it yourself, do not queue it for the owner: compare the measure with what GitHub and the
+   project show; measure `none` → judge whether the why still holds. Then delete the row (one line in
+   the report) or set a later date and say why. Work it shows goes to an issue. Ask the owner
+   only to drop or redirect something. Fix rows with a missing field or an unreadable date.
 4. **Idle units:** any unit with an unblocked backlog item and nobody on it? Hand it out in
    the next batched message (or say why not, for example an owner-set pause).
 5. **Backlog depth:** every unit has at least its next two items as issues, or its list says

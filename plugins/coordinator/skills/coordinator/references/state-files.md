@@ -8,7 +8,7 @@ The ledger is a private git repo. Its layout is the same for every project:
   coordination/
     README.md              read order, units and repos to clone, anything needed to set up
     PROFILE.md             how this project runs (see profile.md); the owner's standing rules
-    ROADMAP.md             goal, milestones if used, ordered backlog per unit, verification debt
+    ROADMAP.md             goal, milestones if used, ordered backlog per unit, reviews due, verification debt
     DECISIONS.md           append-only decision log (C-xxx)
     next-cleared.md        appears on first use: merged PRs cleared without a Next message (next-clear.sh)
     handover/              one file per role, overwritten at each rotation (git keeps history)
@@ -30,7 +30,7 @@ Where the ledger repo sits:
 |---|---|---|
 | What is true right now: per unit, what is released, what is in progress, what is blocked; what the owner must do next | `COORDINATION.md` | anywhere else |
 | How we work: units, roles, flow, gates, limits, owner rules | `PROFILE.md` | the ledger, handovers, memory (memory may point here) |
-| What comes next, in order; what is still unverified | `ROADMAP.md`, each item linking to an issue | the ledger |
+| What comes next, in order; what is still unverified; which released groups are due a review | `ROADMAP.md`, each item linking to an issue | the ledger |
 | Why something is so | `DECISIONS.md`; one line with the same id in each unit it binds | the ledger |
 | What happened | git history and merged PRs | any ledger file |
 | Knowledge about a unit's code (traps, commands that work, flaky tests) | that unit's own docs, in the PR that found it | handover notes |
@@ -62,6 +62,11 @@ cadence uses them; then, per unit, the ordered release groups, each headed
 `Group <name> → vX.Y.Z (large|small)` and holding its issues (`#N title`, "blocked on" where
 needed) and the verification debt that blocks it; then the verification debt list: every `UNVERIFIED` claim, with
 what would verify it.
+
+A large group says `Why:` and `Measure:` under its heading. When it is released it leaves the
+backlog as one row of "Reviews due" (group, why, measure or `none`, review date). The
+coordinator reviews the row itself once its date has passed (`audit.md` step 3); it is then
+deleted, or gets a later date. The owner is asked only to drop or redirect something. A ledger without the table stays valid.
 
 An issue sits in exactly one group. An item without an issue is an idea, not backlog. Either create the issue or leave it under
 "Ideas".
@@ -96,7 +101,8 @@ list item older than n days fails, dated by its newest line. Never an error: pro
 the Owner queue, an item with "not" before the finished word, or one with a live marker after it
 (waits, open, needs, until, check, `UNVERIFIED`, a `#ref`). A handover note over 150 lines or
 10k characters (`HANDOVER_MAX_LINES`, `HANDOVER_MAX_CHARS`) is a warning: knowledge goes to the
-unit's docs. Budgets are set in the environment or in `<ledger>/.ledger-lint` (`KEY=VALUE`). It exits nonzero on errors, and `install-guards.sh <ledger-repo>` installs a
+unit's docs. A "Reviews due" row past its date, with a missing field or with an unreadable date is a
+warning, never an error. Budgets are set in the environment or in `<ledger>/.ledger-lint` (`KEY=VALUE`). It exits nonzero on errors, and `install-guards.sh <ledger-repo>` installs a
 pre-commit hook that runs a copy of it, so a broken ledger is not committed (re-run
 `install-guards.sh` after upgrading the plugin; without python3 the hook warns and lets the commit through). Procedure `audit.md`
 runs it together with the checks that need judgement and installs the hook where it is missing.
