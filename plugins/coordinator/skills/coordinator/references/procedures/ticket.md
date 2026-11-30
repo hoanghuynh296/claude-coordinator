@@ -17,7 +17,7 @@ Create one task issue for the unit and goal that were given.
    `Draft: not needed` (`packs/ui-product.md`). The owner may override it.
 3. **Group and size.** Place the issue in a release group of the unit in `ROADMAP.md`, or start
    a new group (name, target version). Size it: **large** (changes UI or an API, a breaking or
-   visible change for apps, or apps must act) is its own group, never mixed into another;
+   visible change for apps, or apps must act) is its own group, never mixed into another, with its `Why:` and `Measure:` (or `none`) under the heading;
    **small** (fix, docs, internal refactor, additive) rides with the open group it belongs to
    or a patch batch group; an **urgent** fix (broken build in an app, security, data loss,
    production regression) goes first and is released as a patch at once. Then check the

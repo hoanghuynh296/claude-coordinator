@@ -42,7 +42,12 @@ is for each unit, who performs it, and which checks come first.
    **Branch names:** the coordinator's own PRs use `release/vX.Y.Z`, `backmerge/vX.Y.Z` or
    `coordinator/<topic>` heads; the Next guard exempts exactly these (header of
    `hooks/merge-reminder.sh`; `$COORDINATOR_GH_LOGIN` also exempts by author, never set it to an account agents share).
-7. **Ledger.** Update the unit's row (released = the new version, ahead by 0), remove the
+7. **Ledger.** A **large** group first moves to "Reviews due" in `ROADMAP.md` (section missing →
+   add it from `templates/ROADMAP.md`): one row with unit, group and version, its `Why:` and
+   `Measure:` (no `Why:` line → take it from its issues; no measure → `none`) and a review
+   date when its effect can be seen (default: 4 weeks after the release). Never delete a large
+   group before its row is written; the released part of a split group gets its own row. Then
+   update the unit's row (released = the new version, ahead by 0), remove the
    released group and its cleared debt rows, close the milestone in `ROADMAP.md` and on GitHub. Lint, commit, push.
 8. **Coordinator kit unit only** (the project that releases this kit): after the tag, install
    the release on every runtime (README "Releasing the kit": `claude plugin marketplace update

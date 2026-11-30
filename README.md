@@ -266,6 +266,14 @@ lane jobs; run it locally with the template path when a change touches `bootstra
 ## Changes
 
 - **Unreleased**
+  - "Reviews due" (#109): a large release group says `Why:` and `Measure:` (`ticket.md` step 3) and, when released,
+    becomes a row of the ROADMAP's new "Reviews due" table (group, why, measure or `none`,
+    review date) instead of being deleted (`milestone-close.md` step 7). `ledger-lint.sh` warns,
+    never fails, about a row past its date, with a missing field or with an unreadable date. The
+    coordinator reviews such rows itself (`audit.md` step 3, `status.md`) and asks the owner only to
+    drop or redirect something. **Upgrade (each ledger):** re-run `install-guards.sh <ledger-dir>`
+    (the pre-commit hook runs a copy of the lint). Optional: add the table from the ROADMAP template
+    now; the next release of a large group adds it. A ROADMAP without it stays valid.
   - A plan without objections is refused (#111): `bootstrap.sh` and `init-ledger.sh` (new `--plan`)
     run the new `plan-check.sh` before they create anything and refuse a PLAN without a non-empty
     "Objections" and a non-empty "Rejected options" section, in one line. Only the presence of the
