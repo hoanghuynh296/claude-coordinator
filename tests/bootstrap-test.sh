@@ -5,7 +5,8 @@
 # standard layout and lint-clean,
 # branch protection 403 ("Upgrade to GitHub Pro") -> warning + continue, exit 0; rerun idempotent;
 # required checks = the jobs of the repo's ci.yml (never `changes`) plus --check, and a removed lane
-# is dropped on the next run.
+# is dropped on the next run; a plan without objections or rejected options is refused before
+# anything is created, a project is not created without a plan, re-runs keep working.
 # Usage: tests/bootstrap-test.sh [template-dir]  (default: ../agent-project-template next to this repo)
 # Without a template checkout (CI: the template is private) it builds a minimal template with the
 # same fast-CI lane jobs and runs the same checks against it.
@@ -39,8 +40,9 @@ git init -q --bare -b main "$w/remotes/fakeowner/fakerepo-coordination.git"
 
 cat > "$w/bin/gh" <<GH
 #!/usr/bin/env bash
+echo "\$*" >> "$w/gh.log"
 case "\$1 \$2" in
-  "repo view") exit 0 ;;
+  "repo view") [[ -z "\${FAKE_NO_REPO:-}" ]]; exit ;;
   "repo clone") git clone -q "$w/remotes/\$3.git" "\$4"; exit ;;
   "repo edit"|"repo create"|"label create") exit 0 ;;
 esac
@@ -61,7 +63,8 @@ chmod +x "$w/bin/gh"
 keys="$(git -C "$tpl" grep -ohE '\{\{[A-Z][A-Z0-9_]*\}\}' -- . ':!TEMPLATE.md' | sort -u | tr -d '{}')"
 for k in $keys; do echo "$k=x_$k"; done > "$w/values.env"
 sed -i '' 's/^API_DIR=.*/API_DIR=apps\/api/' "$w/values.env" 2>/dev/null || sed -i 's/^API_DIR=.*/API_DIR=apps\/api/' "$w/values.env"
-printf '# Demo - Plan\n\nApproved.\n' > "$w/PLAN.md"
+printf '# Demo - Plan\n\nApproved.\n' > "$w/OLD-PLAN.md"
+printf '# Demo - Plan\n\nApproved.\n\n## Objections\n\nA.\n\n## Rejected options\n\nB.\n' > "$w/PLAN.md"
 
 run() { PATH="$w/bin:$PATH" bash "$root/plugins/coordinator/scripts/bootstrap.sh" fakeowner/fakerepo "$w/fakerepo" \
   --values "$w/values.env" --plan "$w/PLAN.md" "$@" 2>&1; }
@@ -78,6 +81,30 @@ PY
 }
 fails=0
 expect() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; fails=$((fails+1)); fi; }
+
+# The plan check: nothing created, gh not even called to look.
+bs() { PATH="$w/bin:$PATH" bash "$root/plugins/coordinator/scripts/bootstrap.sh" fakeowner/fakerepo "$w/fakerepo" "$@" 2>&1; }
+refused="PLAN refused: $w/OLD-PLAN.md: missing or empty section \"Objections\" and \"Rejected options\""
+untouched() { [[ ! -e "$w/fakerepo" && ! -e "$w/fakerepo-coordination" ]] && ! grep -qE 'create|clone|edit|-X' "$w/gh.log" 2>/dev/null; }
+for mode in "" --dry-run --ledger-only; do
+  rc=0; out="$(bs --values "$w/values.env" --plan "$w/OLD-PLAN.md" ${mode:+"$mode"})" || rc=$?
+  expect "bad plan refused in one line, nothing created ${mode:-(full run)}" '[[ $rc -eq 1 && "$out" == "$refused" ]] && untouched && [[ ! -e "$w/gh.log" ]]'
+done
+for mode in "" --dry-run; do
+  rc=0; out="$(FAKE_NO_REPO=1 bs --values "$w/values.env" ${mode:+"$mode"})" || rc=$?
+  expect "new repo without a plan refused, nothing created ${mode:-(full run)}" '[[ $rc -eq 1 && "$out" == *"new project: pass --plan"* ]] && untouched'
+done
+rc=0; out="$(FAKE_NO_REPO=1 bs --values "$w/values.env" --plan "$w/PLAN.md" --dry-run)" || rc=$?
+expect "new repo with a good plan passes (dry run)" '[[ $rc -eq 0 && "$out" == *"would run: gh repo create fakeowner/fakerepo "* ]] && untouched'
+rc=0; out="$(bs --values "$w/values.env")" || rc=$?
+expect "unfilled template without a plan refused" '[[ $rc -eq 1 && "$out" == *"not created yet: pass --plan"* ]]'
+expect "unfilled template: nothing pushed" '! git -C "$w/remotes/fakeowner/fakerepo.git" rev-parse -q --verify refs/heads/develop >/dev/null'
+rc=0; out="$(run --plan "$w/OLD-PLAN.md")" || rc=$?
+expect "unfilled template with a bad plan refused" '[[ $rc -eq 1 && "$out" == "$refused" ]]'
+cp "$w/OLD-PLAN.md" "$w/fakerepo/docs/PLAN.md"; git -C "$w/fakerepo" add -A; git -C "$w/fakerepo" commit -qm "docs: plan by hand"
+rc=0; out="$(run --plan "$w/OLD-PLAN.md")" || rc=$?
+expect "unfilled template: a bad plan already in the repo is refused too" '[[ $rc -eq 1 && "$out" == "$refused" ]]'
+git -C "$w/fakerepo" reset -q --hard HEAD~1
 
 rc1=0; out1="$(run)" || rc1=$?
 echo "$out1" | grep -E '^==>|WARNING|ACTION|Done' | sed 's/^/  | /'
@@ -127,6 +154,26 @@ expect "protected run exits 0" '[[ $rc3 -eq 0 ]]'
 expect "develop requires the remaining lanes + --check" '[[ "$(contexts develop)" == "$want" ]]'
 expect "main requires the same checks" '[[ "$(contexts main)" == "$want" ]]'
 expect "no owner decision line when protected" '! echo "$out3" | grep -q "Record an owner decision"'
+
+# Re-runs of a project whose plan was approved before the check.
+rc=0; out="$(bs)" || rc=$?
+expect "rerun without a plan works" '[[ $rc -eq 0 && "$out" == *"nothing to fill"* ]]'
+rc=0; out="$(bs --ledger-only)" || rc=$?
+expect "ledger-only rerun without a plan works" '[[ $rc -eq 0 ]]'
+rc=0; out="$(bs --ledger-only --plan "$w/OLD-PLAN.md")" || rc=$?
+expect "ledger-only rerun on an existing ledger does not check the plan" '[[ $rc -eq 0 && "$out" == *"ledger already initialised"* ]]'
+rc=0; out="$(run --plan "$w/OLD-PLAN.md")" || rc=$?
+expect "changed plan without the sections refused" '[[ $rc -eq 1 && "$out" == "$refused" ]]'
+cp "$w/OLD-PLAN.md" "$w/fakerepo/docs/PLAN.md"; git -C "$w/fakerepo" commit -qam "docs: an old plan"; git -C "$w/fakerepo" push -q origin develop
+rc=0; out="$(run --plan "$w/OLD-PLAN.md")" || rc=$?
+expect "rerun with the plan the project already has works" '[[ $rc -eq 0 && "$out" == *"nothing to fill"* ]]'
+git -C "$w/fakerepo" checkout -q --detach; git -C "$w/fakerepo" branch -q -D develop
+rc=0; out="$(run --plan "$w/OLD-PLAN.md")" || rc=$?
+expect "the same with develop only on origin" '[[ $rc -eq 0 && "$out" == *"nothing to fill"* ]]'
+rm -rf "${w:?}/fakerepo-coordination"
+git -C "$w/remotes/fakeowner/fakerepo-coordination.git" update-ref -d refs/heads/main
+rc=0; out="$(bs --ledger-only)" || rc=$?
+expect "new ledger of an existing project without a plan works" '[[ $rc -eq 0 ]] && git -C "$led" cat-file -e HEAD:COORDINATION.md'
 
 [[ -n "${KEEP:-}" ]] || rm -rf "${w:?}"
 echo "failed: $fails"
