@@ -12,6 +12,18 @@ Start the named milestone or stretch of work. Reread `references/pitfalls.md`.
    - Platform issues for shared or root files when the profile has Platform on.
 2. Create each issue with the `ticket` procedure. Issues that depend on the contract say
    "depends on #<n>" and are not handed out until it merges.
+   **Specs.** For each issue with a Spec section, before anyone is started on it (a section that
+   is only `Spec: #<first issue>` follows that issue's approval):
+   - Run one `coordinator:reviewer` per spec, all in one message and in the foreground where the
+     runtime can (the starts in step 4 must stay in this owner turn). Brief: "spec review", the
+     repo, "issue #<n>" (never "PR"), the risk area, the packs; model and effort as for a first
+     review of risky work.
+   - `APPROVE` → comment `Spec approved: <date>` on the issue. `CHANGES REQUIRED` → edit the issue
+     body and run it again the same way, told what changed and the earlier findings.
+     `BLOCK`, or still no approval after two rounds of changes → the issue is not handed out; the
+     open point goes to the owner queue.
+   - Not approved by step 4 → that issue goes to "Pending starts"; the other issues start.
+   An approved spec does not replace the Reviewer on the PR (`review-merge.md` step 4).
 3. Order each unit's list in `ROADMAP.md`. Update `COORDINATION.md` (in progress per unit).
    Commit the ledger (`ledger-commit.sh`).
 4. **Staff it now, in this turn** (sessions can only be started from the owner's own message),

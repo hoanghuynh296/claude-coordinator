@@ -93,5 +93,6 @@ trials.
 | Rule | Where it lives | Result |
 |---|---|---|
 | [push-checks-pr-state](push-checks-pr-state/results.md) (worked example, an existing rule) | `unit-brief.md` rule 3 | no difference (16 runs, 2 tries, 1 run per case and arm); reported, kept |
+| [risk-spec](risk-spec/results.md) | `ticket.md`, `task-issue.md`, `milestone-start.md` step 2 | not measured: no runs approved; the coordinator decides, `UNVERIFIED` |
 | [challenge-before-plan](challenge-before-plan/results.md) | `kickoff.md` step 1, `adopt.md` step 2 | not measured (no runs approved); `UNVERIFIED` |
 | [challenge-large-group](challenge-large-group/results.md) | `ticket.md`, "A new large group" | not measured (no runs approved); `UNVERIFIED` |

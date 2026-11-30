@@ -24,7 +24,18 @@ packs the project's profile lists (`packs/*.md`).
 - The diff touches only the unit's ownership and the issue's scope.
 - No unrelated refactors. No edits to another unit's files or to shared files the unit does
   not own.
+- Size: the target is 400 hand-written lines (the profile's own limit and exclusions, if it has
+  others). Above it the PR description says why it was not split; no reason is a finding. In a
+  risk area a reason does not replace the split (`procedures/review-merge.md`, step 4).
 - A contract between units changed only through its own issue, with the version bumped.
+
+## Spec (a risk area only)
+- The issue, or the one its `Spec:` line names, has the coordinator's `Spec approved: <date>` from
+  before the work started and for the text that stands there now. An issue from before the project took
+  this rule has none: no finding.
+- The diff is the PR the split names. Each invariant it touches holds in the code, and its test
+  is in the PR and would fail without the change. The way back still works.
+- Where the code and the spec differ, one is wrong: a finding, also when the code looks better.
 
 ## Safety
 - No secrets in code, tests, fixtures, logs or error messages.

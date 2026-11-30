@@ -298,6 +298,16 @@ lane jobs; run it locally with the template path when a change touches `bootstra
     rule is not added), `trials/trial.py`, one worked example on an existing rule, and
     `tests/rule-trial-test.sh`. For work on the kit itself; nothing in the plugin changes.
     **Upgrade:** none.
+  - A spec in the issue for a risk area (#113): an issue in a risk area of PROFILE section 6 (no
+    second list) gets a Spec section when the coordinator creates it: invariants, how it splits
+    into PRs, the way back, the tests (`task-issue.md`; `ticket.md`, "Spec for a risk area"). The
+    Reviewer approves it before the agent starts (`milestone-start.md` step 2; `reviewer.md`, "Spec
+    review": its input and verdict), the coordinator comments `Spec approved: <date>`, and the PR
+    review checks the diff against it. PRs target 400 hand-written lines, or say why not
+    (`review-checklist.md`; a risk area is split as before). Other issues are unchanged. The trial
+    cases are in `trials/risk-spec`, not run, so its effect is `UNVERIFIED`. **Upgrade (each
+    project with risk areas in section 6):** work already started needs nothing; give each open risk-area
+    issue that was not handed out a Spec section and have it approved before its agent starts.
   - An idea is challenged before the plan, and the owner is asked with cards (#112). `kickoff.md`
     step 1 replaces the five-question interview: the owner tells the whole idea, a fresh subagent
     argues against it from five angles (it may conclude "do not build"; it writes "not searched"

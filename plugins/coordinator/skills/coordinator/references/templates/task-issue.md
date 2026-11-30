@@ -24,6 +24,14 @@ Run: <light | standard | strong>/<effort>, <reason>
 
 Draft: <required | not needed>   (UI units under the `ui-product` pack only; omit elsewhere)
 
+## Spec   (only in a risk area of PROFILE section 6; omit elsewhere)
+Risk area: <name from section 6>   (a later PR of an approved split: `Spec: #<first issue>`, and
+nothing else here)
+- Invariants: <numbered: what must stay true, and what must never happen, on every path: errors, retries, concurrency, old data>
+- Split: <each PR in order, its issue, its estimated hand-written lines; one PR if it fits>
+- Way back: <how to undo each PR once merged and once released, and what cannot be undone>
+- Tests: <per invariant number, the test that fails when it breaks>
+
 ## Depends on
 <Issue links, contract versions, an owner task. "Nothing" if so.>
 
@@ -43,3 +51,5 @@ Rules for the writer:
   (`references/roles.md`, "Model and effort").
 - Anything that needs the owner (a secret, a purchase, a device) is listed under "Depends
   on" and also in the owner queue of `COORDINATION.md`.
+- A risk area: the Spec section is required, and the agent starts only after the coordinator's
+  comment `Spec approved: <date>` (`procedures/ticket.md`, "Spec for a risk area").
