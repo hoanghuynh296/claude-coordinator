@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Prepare and score a rule trial (trials/README.md). Calls no model and no network.
 
-  trial.py prepare <trial dir> <new out dir> [--runs N]
-  trial.py score <trial dir> <out dir>
+  trial.py prepare <trial dir> <new out dir> [--runs N] [--cases 1,3]
+  trial.py score <trial dir> <out dir>...
 """
 import argparse, json, os, random, re, sys
 
@@ -64,11 +64,15 @@ def prepare(a):
     cases, texts = load_cases(a.trial), arms(a.trial)
     if a.runs < 1:
         die("--runs must be at least 1")
+    picked = a.cases.split(",") if a.cases else list(cases)
+    unknown = [c for c in picked if c not in cases]
+    if unknown:
+        die("no case " + " ".join(unknown))
     if os.path.exists(a.out):
         die(f"{a.out} exists; give a new folder")
     for d in ("prompts", "answers"):
         os.makedirs(os.path.join(a.out, d))
-    runs = [(c, arm) for c in cases for arm in ARMS for _ in range(a.runs)]
+    runs = [(c, arm) for c in picked for arm in ARMS for _ in range(a.runs)]
     random.shuffle(runs)
     key = {}
     for i, (case, arm) in enumerate(runs, 1):
@@ -79,15 +83,17 @@ def prepare(a):
               "\n\n=====\n\nThe situation (nothing here is real; run nothing, only answer):\n\n" +
               cases[case][1] + "\n")
     write(os.path.join(a.out, "key.json"), json.dumps(key, indent=1) + "\n")
-    print(f"{len(runs)} prompts in {a.out}/prompts: {len(cases)} cases x 2 arms x {a.runs} runs")
+    print(f"{len(runs)} prompts in {a.out}/prompts: {len(picked)} cases x 2 arms x {a.runs} runs")
 
 
 def score(a):
     cases = load_cases(a.trial)
-    key = json.loads(read(os.path.join(a.out, "key.json")))
+    runs = [(out, name, case, arm) for out in a.out
+            for name, (case, arm) in sorted(json.loads(read(os.path.join(out, "key.json"))).items())]
     tally, missing, marks = {}, [], []
-    for name, (case, arm) in sorted(key.items()):
-        path = os.path.join(a.out, "answers", name + ".md")
+    for out, name, case, arm in runs:
+        path = os.path.join(out, "answers", name + ".md")
+        name = os.path.basename(os.path.normpath(out)) + "/" + name
         answer = read(path) if os.path.isfile(path) else ""
         if not answer.strip():
             missing.append(name)
@@ -98,8 +104,11 @@ def score(a):
         good = all(r.search(answer) for r in rules["pass"]) and not any(r.search(answer) for r in rules["fail"])
         tally.setdefault(case, {x: [0, 0] for x in ARMS})[arm][0 if good else 1] += 1
         marks.append(f"{name}={'pass' if good else 'fail'}")
+    unrun = [c for c in cases if c not in tally]
     if missing:
         die("no answer for " + " ".join(missing))
+    if unrun:
+        die("case never run: " + " ".join(unrun))
     print("| Case | With the rule | Without |\n|---|---|---|")
     total, dropped = {x: [0, 0] for x in ARMS}, []
     for case in sorted(tally):
@@ -112,7 +121,9 @@ def score(a):
             dropped.append(case)
         print(f"| {case} | {cells[0]} | {cells[1]} |")
     print("| all | " + " | ".join(f"{total[x][0]}/{total[x][1]}" for x in ARMS) + " |")
-    points = 100 * (total["with"][0] / total["with"][1] - total["without"][0] / total["without"][1])
+    # Mean of the cases' differences: extra runs on one case must not give it more weight.
+    points = 100 * sum(t["with"][0] / sum(t["with"]) - t["without"][0] / sum(t["without"])
+                       for t in tally.values()) / len(tally)
     if points >= 25 and not dropped:
         verdict = "difference"
     else:
@@ -127,10 +138,11 @@ def main():
     for name, fn in (("prepare", prepare), ("score", score)):
         s = sub.add_parser(name)
         s.add_argument("trial")
-        s.add_argument("out")
+        s.add_argument("out", **({"nargs": "+"} if name == "score" else {}))
         s.set_defaults(fn=fn)
         if name == "prepare":
-            s.add_argument("--runs", type=int, default=3)
+            s.add_argument("--runs", type=int, default=1)
+            s.add_argument("--cases", help="only these, comma-separated (more runs of them)")
     a = p.parse_args()
     try:
         a.fn(a)

@@ -53,6 +53,14 @@ answer "$work/a" "nothing" "nothing" 1 "check"
 out="$(run score "$t" "$work/a")"
 [[ "$out" == *"Verdict: difference (+33"* ]] && ok "over the 25 point line" || bad "line: $out"
 
+run prepare "$t" "$work/c" --runs 2 --cases 1 >/dev/null
+[[ "$(ls "$work/c/prompts" | wc -l | tr -d ' ')" == 4 ]] && ok "--cases adds runs of one case" || bad "--cases"
+refuses "refuses missing answers in an added folder" "no answer for" score "$t" "$work/c"
+answer "$work/c" "check" "nothing"
+refuses "a case never run" "case never run: 2 3" score "$t" "$work/c"
+out="$(run score "$t" "$work/a" "$work/c")"
+[[ "$out" == *"| 1 | 4/4 | 0/4 |"* && "$out" == *"(+33"* ]] && ok "two folders: every case weighs the same" || bad "two folders: $out"
+refuses "refuses an unknown case" "no case 9" prepare "$t" "$work/d" --cases 9
 printf 'pass: (\n---\nx\n' >"$t/cases/3.md"; refuses "refuses a bad regex" "3.md" prepare "$t" "$work/b"
 printf 'no separator\n' >"$t/cases/3.md"; refuses "refuses a bad case" "3.md" prepare "$t" "$work/b"
 rm "$t/cases/3.md"; refuses "refuses two cases" "must be 3 to 5" prepare "$t" "$work/b"
