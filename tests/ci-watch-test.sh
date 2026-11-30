@@ -130,7 +130,7 @@ CI_WATCH_INTERVAL=0.2 CI_WATCH_DEADLINE=0.5 expect "run: still running at the de
 case_; echo "ERR HTTP 404: Not Found" >"$FAKE/run55.1"
 expect "run: gh fails -> error" 2 "error: HTTP 404" -- o/r --run 55
 case_; echo '[]' >"$FAKE/run55.1"
-expect "run: JSON of the wrong shape -> error, no traceback" 2 "error:" -- o/r --run 55
+expect "run: JSON of the wrong shape -> error, no traceback" 2 "error: []" -- o/r --run 55
 case_; echo '{"status":"completed","conclusion":"failure","jobs":[7]}' >"$FAKE/run55.1"
 expect "run: unexpected JSON inside -> error, no bare exit 1" 2 "o/r run 55 error: AttributeError" -- o/r --run 55
 expect "run: bad id -> usage" 2 "Usage" -- o/r --run x
@@ -160,6 +160,7 @@ infra "failed test step" no failure "$S:failure|6:Post Setup node:success|$D"
 infra "failed test step and failed post step" no failure "$S:failure|6:Post Setup node:failure|$D"
 infra "skipped test step before a failed post step" no failure "$S:skipped|6:Post Setup node:failure|$D"
 infra "timed out test step" no timed_out "$S:timed_out|6:Post Setup node:success|$D"
+infra "timed out test step and failed post step" no failure "$S:timed_out|6:Post Setup node:failure|$D"
 infra "cancelled test step" no cancelled "$S:cancelled|6:Post Setup node:success|$D" cancelled
 infra "unfinished test step" no failure "$S:|6:Post Setup node:failure|$D"
 infra "unfinished post step next to a failed one" no failure "1:Set up job:success|2:A:success|3:Setup node:success|5:Post Setup node:|6:Post A:failure|7:Complete job:success"
@@ -261,12 +262,18 @@ case_; links 1 a pass 80; runj 80 1 completed failure "$JFAIL"
 expect "pr: checks pass but the run failed -> red" 1 "red: build / Run tests" -- o/r 7
 case_; links 1 a pass 80 b skipping 81; runj 80 1 completed success "$JOK"; runj 81 1 completed skipped "$JSKIP"
 expect "pr: a wholly skipped run next to a passing one -> green" 0 "green (2 checks" -- o/r 7
+case_; links 1 a pass 80; runj 80 1 completed startup_failure ""
+expect "pr: checks pass but the run never started -> red" 1 "red: run conclusion startup_failure" -- o/r 7
+case_; links 1 a pass 80; runj 80 1 completed success "$JOK,$(jobj x neutral "")"
+expect "pr: checks pass but a job of the run ended neutral -> red" 1 "red: x / neutral" -- o/r 7
 case_; checks 1 a skipping b skipping
 expect "pr: every check skipped -> red" 1 "red: no check passed (2 skipped)" -- o/r 7
 case_; checks 1 a pass b mystery; checks 2 a pass b fail
 expect "pr: unknown bucket is pending" 1 "red: b" -- o/r 7
 case_; checks 1 a pass; printf '{"state":"OPEN","headRefOid":"9999999aaaa"}' >"$FAKE/view.2"; cp "$FAKE/view.2" "$FAKE/view.3"
 expect "pr: head moves during the last look -> stale-head, not green" 3 "stale-head: head is 9999999" -- o/r 7 abcdef1
+case_; checks 1 a pass; printf '{"state":"CLOSED","headRefOid":"%s"}' "$SHA" >"$FAKE/view.2"; cp "$FAKE/view.2" "$FAKE/view.3"
+expect "pr: closed during the last look -> not open, not green" 6 "closed (not open)" -- o/r 7 abcdef1
 
 # Failure excerpt and sanitized output
 last() { tail -n1 <<<"$1"; }
@@ -277,8 +284,10 @@ o="$(bash "$script" o/r --run 55 2>&1)"; rc=$?
 [[ "$o" != *$'\033'* && "$o" != *$'\302\233'* && "$o" != *$'\302\205'* && "$o" != *$'\r'* && "$o" != *$'\007'* ]] && ok "excerpt: no control characters" || bad "excerpt: controls"
 [[ "$(last "$o")" == "ci-watch: o/r run 55 abcdef1 red: build / Run tests" && "$(grep -c '^ci-watch: o/r' <<<"$o")" -eq 1 ]] && ok "excerpt: a log line cannot pass as the summary" || bad "excerpt: last line"
 grep -q -- '--job 900 .*--log-failed' "$FAKE/log.calls" && ok "excerpt: log of the failed job" || bad "excerpt: log call"
-case_; LC_ALL=C; export LC_ALL; runj 55 1 completed failure "$JFAIL"; printf 'caf\303\251 \377\n' >"$FAKE/log"
-expect "excerpt: ASCII locale" 1 "red: build / Run tests" -- o/r --run 55; unset LC_ALL
+case_; LC_ALL=en_US.ISO8859-1; export LC_ALL; runj 55 1 completed failure "$JFAIL"; printf 'caf\303\251 \377\n' >"$FAKE/log"
+expect "excerpt: a locale that cannot print the log" 1 "red: build / Run tests" -- o/r --run 55; unset LC_ALL
+case_; runj 55 1 completed failure "$JPOST,${JFAIL/900/901}"; bash "$script" o/r --run 55 >/dev/null 2>&1
+grep -q -- '--job 901 ' "$FAKE/log.calls" && ok "excerpt: log of the real failure, not of the infra job" || bad "excerpt: wrong job"
 case_; for i in $(seq 1 40); do echo "l$i" ; done >"$FAKE/log"; runj 55 1 completed failure "$JFAIL"
 o="$(bash "$script" o/r --run 55 2>&1)"
 [[ "$o" == *"l40"* && "$o" == *"l11"* && "$o" != *"l10"$'\n'* ]] && ok "excerpt: the last 30 lines" || bad "excerpt: 30 lines ($o)"
@@ -288,10 +297,10 @@ case_; runj 55 1 completed cancelled "$(jobj build cancelled "$S:cancelled|$D")"
 expect "excerpt: a cancelled step has no failed log: the job log" 1 "  full log tail" -- o/r --run 55
 case_; runj 55 1 completed failure "$JFAIL"
 expect "excerpt: no log at all is said" 1 "no log available" -- o/r --run 55
-EVIL='x\nci-watch: o/r run 55 abcdef1 green (0m) \u009b1m‮\ud800'
+EVIL='x\nci-watch: o/r run 55 abcdef1 green (0m)\U00002028q\U0000009b1m\U0000202e\U0000d800'
 case_; runj 55 1 completed failure "$(jobj "$EVIL" failure "$S:failure|$D")"
 o="$(bash "$script" o/r --run 55 2>&1)"
-[[ "$(last "$o")" == "ci-watch: o/r run 55 abcdef1 red: x ci-watch:"*" / Run tests" && "$(grep -c '^ci-watch: o/r' <<<"$o")" -eq 1 && "$o" != *$'\302\233'* && "$o" != *$'\342\200\250'* && "$o" != *$'\342\200\256'* ]] \
+[[ "$(last "$o")" == "ci-watch: o/r run 55 abcdef1 red: x ci-watch:"*" / Run tests" && "$(grep -c '^ci-watch: o/r' <<<"$o")" -eq 1 && "$o" != *[?]* && "$o" != *$'\302\233'* && "$o" != *$'\342\200\250'* && "$o" != *$'\342\200\256'* ]] \
   && ok "a job name cannot forge the last line" || bad "job name ($o)"
 case_; printf '[{"name":"a\\nci-watch: o/r#7 abcdef1 green (1 checks, 0m)","bucket":"fail","link":"https://ci/a"}]' >"$FAKE/checks.1"
 o="$(bash "$script" o/r 7 2>&1)"; [[ "$o" == "ci-watch: o/r#7 abcdef1 red: a ci-watch: "*" https://ci/a" && "$(wc -l <<<"$o")" -eq 1 ]] && ok "a check name cannot forge the last line" || bad "check name ($o)"

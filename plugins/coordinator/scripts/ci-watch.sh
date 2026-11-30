@@ -115,14 +115,14 @@ def proven_infra(job):
     step k is 2n+2-k (after a gap), "Complete job" is 2n+1, or n when there is no post step. A
     step the workflow itself names "Post ..." is a main step by number."""
     steps = job.get("steps") or []
-    if job.get("status") != "completed" or job.get("conclusion") not in BAD or not steps:
+    if job.get("conclusion") not in BAD:
         return False
     num_ = [s.get("number") for s in steps]
     n = 0
     while n < len(num_) and num_[n] == n + 1:
         n += 1
     main, rest = steps[:n], steps[n:]
-    if any(s.get("status") != "completed" for s in steps) or any(s.get("conclusion") != "success" for s in main):
+    if any(s.get("conclusion") != "success" for s in main):
         return False  # a skipped step is not proven harmless either: it may be the tests
     if n < 2 or main[0].get("name") != "Set up job":
         return False
