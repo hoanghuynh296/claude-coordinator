@@ -258,7 +258,7 @@ bash tests/check-context-test.sh   # ok / SOFT / HARD levels, roles, PROFILE Bud
 bash tests/rotation-guard-test.sh  # rotation guard: ok / soft / hard, Budgets, owner turns, subagents, merges in flight, handover and owner-queue escapes, fail-open, Antigravity, ag-chain
 bash tests/prune-worktrees-test.sh # dirty, unpushed, live, open PR, young, locked, stray kept; clean pushed old removed; --discard
 bash tests/stall-check-test.sh     # stall check: at risk, active, reported, ledger row, ASK -> OWNER -> ESCALATED and reset, protected branches, group root, --dry-run; report-sent worktree; stall notice on Claude Code
-bash tests/rule-trial-test.sh       # trial.py: two arms, mixed names, refusals, scoring and verdict; every trial has its parts, its cases and a results file
+bash tests/rule-trial-test.sh       # trial.py: arms from the base or by removal, refusals, verdicts, tries and cap; the example's patterns; every trial has its parts, its cases and a results file
 bash tests/report-guard-test.sh    # agent report guard: opt-in, coordinator / owner (AGENTS.md attachments) / unregistered silent, integration and release branches, head SHA rule, pushed head, blocked / handover / draft, new head, cap, fail-open, Antigravity, ag-chain stop and post
 ```
 
