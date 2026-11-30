@@ -101,6 +101,10 @@ expect "unfilled template without a plan refused" '[[ $rc -eq 1 && "$out" == *"n
 expect "unfilled template: nothing pushed" '! git -C "$w/remotes/fakeowner/fakerepo.git" rev-parse -q --verify refs/heads/develop >/dev/null'
 rc=0; out="$(run --plan "$w/OLD-PLAN.md")" || rc=$?
 expect "unfilled template with a bad plan refused" '[[ $rc -eq 1 && "$out" == "$refused" ]]'
+cp "$w/OLD-PLAN.md" "$w/fakerepo/docs/PLAN.md"; git -C "$w/fakerepo" add -A; git -C "$w/fakerepo" commit -qm "docs: plan by hand"
+rc=0; out="$(run --plan "$w/OLD-PLAN.md")" || rc=$?
+expect "unfilled template: a bad plan already in the repo is refused too" '[[ $rc -eq 1 && "$out" == "$refused" ]]'
+git -C "$w/fakerepo" reset -q --hard HEAD~1
 
 rc1=0; out1="$(run)" || rc1=$?
 echo "$out1" | grep -E '^==>|WARNING|ACTION|Done' | sed 's/^/  | /'

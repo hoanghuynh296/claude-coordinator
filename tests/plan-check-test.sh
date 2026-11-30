@@ -56,6 +56,7 @@ refuse "heading in a code block" "\`\`\`md\n## Objections\nA.\n\`\`\`\n$rej" "$O
 refuse "heading in a tilde block" "~~~\n\`\`\`\n## Objections\nA.\n~~~\n$rej" "$O"
 refuse "heading in a block in a list" "- \`\`\`\n  ## Objections\n  A.\n  \`\`\`\n\n$rej" "$O"
 refuse "a fence with text does not close" "\`\`\`\n\`\`\` x\n## Objections\nA.\n\`\`\`\n$rej" "$O"
+refuse "a fence indented by four does not close" "\`\`\`\n    \`\`\`\n## Objections\nA.\n\`\`\`\n$rej" "$O"
 refuse "heading in an indented block" "Text\n\n    ## Objections\n    A.\n\n$rej" "$O"
 refuse "heading in a comment" "<!--\n## Objections\nA.\n-->\n$rej" "$O"
 refuse "list line above a rule" "- A\nObjections\n---\nA.\n\n$rej" "$O"
