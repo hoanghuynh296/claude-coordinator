@@ -491,6 +491,29 @@ has references/templates/PROFILE.md 'Run limits: <none' && ! has references/temp
   && ok "PROFILE template: run limits, no model column" || bad "PROFILE template lacks run limits or still has a model cell"
 has references/profile.md 'stay valid as that project' \
   && ok "profile.md keeps older model cells valid as limits" || bad "profile.md drops older model limits"
+# Spec for a risk area (#113): the template's section, the one place that says when (the profile's
+# section 6 only), approval before the start, the Reviewer's spec mode, the PR size target.
+has references/templates/task-issue.md '## Spec (only in a risk area of PROFILE section 6; omit elsewhere) Risk area: ' \
+  && has references/templates/task-issue.md '- Invariants: .* - Split: .* - Way back: .* - Tests: .* ## Depends on' \
+  && ok "issue template: the Spec section, risk areas only" || bad "issue template lacks the Spec section or a part of it"
+has references/procedures/ticket.md '## Spec for a risk area Only for an issue that touches a risk area the profile lists in section 6' \
+  && has references/procedures/ticket.md 'There is no other list' && has references/procedures/ticket.md 'Any other issue skips this section' \
+  && has references/procedures/ticket.md 'only with the comment `Spec approved: <date>`' \
+  && ok "ticket: spec for section 6 areas only, handed out only when approved" || bad "ticket lacks part of the spec rule"
+python3 -I - "$skill/references/procedures/milestone-start.md" <<'PY' && ok "milestone-start: specs approved before the staffing step" || bad "milestone-start lacks the spec approval before staffing"
+import sys
+t = " ".join(open(sys.argv[1], encoding="utf-8").read().split())
+a, b = t.index("**Specs.** For each issue with a Spec section, before anyone is started on it ("), t.index("4. **Staff it now")
+for x in ('"spec review"', "`Spec approved: <date>`", "`CHANGES REQUIRED`", "`BLOCK`", '"Pending starts"', "does not replace the Reviewer on the PR"):
+    assert a < t.index(x, a) < b, x
+PY
+rv="../../agents/reviewer.md"
+has "$rv" 'Told "spec review": follow "Spec review" below' && has "$rv" '## Spec review' \
+  && has "$rv" 'Verdict (spec #<issue>): APPROVE | CHANGES REQUIRED | BLOCK' && has "$rv" 'Verdict: APPROVE | CHANGES REQUIRED | BLOCK' \
+  && has "$rv" 'Invariants without a test:' && ok "reviewer: spec review input and verdict" || bad "reviewer lacks the spec review"
+has references/review-checklist.md 'the target is 400 hand-written lines' && has references/review-checklist.md 'says why it was not split' \
+  && has references/review-checklist.md 'a reason does not replace the split' && has references/review-checklist.md '## Spec (a risk area only)' \
+  && ok "checklist: PR size target and the spec" || bad "checklist lacks the PR size target or the spec"
 # Owner merges (#58): the Flow line defaults to none; profile.md explains it; SKILL item 6 limits
 # owner merge asks to that line; audit flags the asks the profile does not back.
 has references/templates/PROFILE.md '- Owner approves merges into: none\. ' \
@@ -566,6 +589,41 @@ for body, words in zip(steps[2::2], need):
 for i in ("#10", "#38", "#50", "#53", "#54", "#56", "#57", "#58", "#59", "#64", "#84", "#85"):
     assert re.search(re.escape(i) + r"\b", part), i
 PY
+# Challenge before the plan (#112): the idea is heard, argued against and asked about with cards
+# before step 2 drafts anything; "do not build" stops; the PLAN keeps the two checked titles.
+python3 -I - "$skill/references/procedures" <<'PY6' && ok "kickoff, adopt and ticket challenge an idea first (#112)" || bad "the challenge rules (#112) are incomplete"
+import os, re, sys
+def text(n):
+    return " ".join(open(os.path.join(sys.argv[1], n), encoding="utf-8").read().split())
+def need(where, body, *words):
+    for w in words:
+        assert w in body, f"{where}: {w}"
+k, a, t = text("kickoff.md"), text("adopt.md"), text("ticket.md")
+s1, rest = k[k.index("## Step 1"):].split("## Step 2", 1)
+s2, rest = rest.split("## Step 3", 1)
+s4 = rest.split("## Step 4", 1)[1].split("## Step 5", 1)[0]
+hear, b = s1.split("### 1b.", 1)
+b, c = b.split("### 1c.", 1)
+need("1a", hear, "no objection, no proposal, no question list", "one open question")
+brief = b.split("```text", 1)[1].split("```", 1)[0]
+need("1b", b, "Before any plan exists", "fresh subagent", "not your opinion", "`not independent`")
+need("brief", brief, "Five angles, at most two points each", "check whether you can search the web",
+     '"not searched"', "riskiest assumption", "cheapest way to test it", "an opposite direction",
+     "a smaller direction", "do not build")
+assert re.findall(r" ([1-9])\. [A-Z]", brief) == list("12345"), "five angles"
+need("1c", c, "one main round", "AskUserQuestion", "First user", "Scope of the first stretch", "Measure",
+     "as told, the smaller one, the opposite one, do not build", "At most one question of a round is open",
+     "second round", "No third round", "a group or company handbook", "Budget, releaser", "one at a time",
+     "No ledger, repo, label, issue or registration is created")
+need("step 2", s2, "`## Objections`", "`## Rejected options`", "`not searched`", "a `<...>` left from a draft")
+need("step 4", s4, '--owner <github-user> --plan <PLAN.md>`')
+assert "Ask the owner these questions together" not in k, "the old interview is back"
+need("adopt", a, "`kickoff.md` steps 1a to 1c", '"Objections" and "Rejected options"', "plan-check.sh", "an opposite one",
+     '"Do not build" stops that work')
+need("ticket", t, "new **large** group; never for a small or urgent issue", "**one** point per angle", "owner queue",
+     '"Objections" and "Rejected options"')
+assert t.index("short challenge first") < t.index("1. From `coordination/PROFILE.md`"), "ticket: challenge before the steps"
+PY6
 n=$(python3 -I -c 'import sys; print(len(open(sys.argv[1], encoding="utf-8").read()))' "$skill/SKILL.md")
 [ "$n" -le 12000 ] && ok "SKILL.md is $n characters (budget 12,000)" || bad "SKILL.md is $n characters, over the 12,000 budget"
 echo "passed $pass, failed $failn"

@@ -1,0 +1,3 @@
+plugins/coordinator/skills/coordinator/references/procedures/ticket.md
+plugins/coordinator/skills/coordinator/references/templates/task-issue.md
+plugins/coordinator/skills/coordinator/references/procedures/milestone-start.md

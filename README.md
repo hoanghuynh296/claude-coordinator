@@ -86,9 +86,12 @@ language; the coordinator session picks the procedure and follows the standard.
 | A project that already exists | Open a session in its folder | "Set this project up so agents can work on it", "Áp quy trình coordinator vào dự án này" |
 | A project already under the kit | Open a session in its ledger folder | Anything: "tình hình sao rồi?", "what's next?" The session recognises the ledger by itself |
 
-For a new project the coordinator asks five questions in one message (the product, its
-shape, stack and limits, the first stretch of work, your working rules), then shows you a
-draft plan and a draft profile. Nothing is created until you approve them.
+For a new project tell the whole idea first. An independent subagent then argues against it (it
+may say "do not build"), and the coordinator asks one round of cards: the direction (yours, a
+smaller one, the opposite, or not at all), the first user, the scope, the measure of success. Then
+it shows you a draft plan, with the objections, the rejected options and its defaults (budget, who
+releases) for you to change, and a draft profile. Nothing is created until you approve them.
+Bringing in an existing project works the same way for what you want next.
 
 ### While the project runs
 
@@ -147,8 +150,8 @@ Each command runs the same procedure the skill picks from plain language
 
 | Command | What it does |
 |---|---|
-| `/coordinator:kickoff` | interview → draft plan and profile → owner approval → create ledger, repos, guards → register |
-| `/coordinator:adopt` | existing project: propose a profile, create or migrate the ledger |
+| `/coordinator:kickoff` | hear the idea → challenge it → cards → draft plan and profile → owner approval → create ledger, repos, guards → register |
+| `/coordinator:adopt` | existing project: challenge what comes next, propose a profile, create or migrate the ledger |
 | `/coordinator:coordinator-register <ledger> [unit...]` | register this session as coordinator (edit guard, SessionStart reminder) |
 | `/coordinator:ticket <unit> <goal>` | one task issue with acceptance criteria; adds it to the unit's backlog |
 | `/coordinator:review-merge <repo>#<PR>` | gate evidence, scope, Reviewer when required, manual checks, merge per the profile |
@@ -295,6 +298,27 @@ lane jobs; run it locally with the template path when a change touches `bootstra
     rule is not added), `trials/trial.py`, one worked example on an existing rule, and
     `tests/rule-trial-test.sh`. For work on the kit itself; nothing in the plugin changes.
     **Upgrade:** none.
+  - A spec in the issue for a risk area (#113): an issue in a risk area of PROFILE section 6 (no
+    second list) gets a Spec section when the coordinator creates it: invariants, how it splits
+    into PRs, the way back, the tests (`task-issue.md`; `ticket.md`, "Spec for a risk area"). The
+    Reviewer approves it before the agent starts (`milestone-start.md` step 2; `reviewer.md`, "Spec
+    review": its input and verdict), the coordinator comments `Spec approved: <date>`, and the PR
+    review checks the diff against it. PRs target 400 hand-written lines, or say why not
+    (`review-checklist.md`; a risk area is split as before). Other issues are unchanged. The trial
+    cases are in `trials/risk-spec`, not run, so its effect is `UNVERIFIED`. **Upgrade (each
+    project with risk areas in section 6):** work already started needs nothing; give each open risk-area
+    issue that was not handed out a Spec section and have it approved before its agent starts.
+  - An idea is challenged before the plan, and the owner is asked with cards (#112). `kickoff.md`
+    step 1 replaces the five-question interview: the owner tells the whole idea, a fresh subagent
+    argues against it from five angles (it may conclude "do not build"; it writes "not searched"
+    when it cannot search the web), then one round of cards (a second only when the direction
+    changes). Stack and structure come from the owner's standard; budget and releaser are defaults
+    in the plan. The plan records "Objections" and "Rejected options", and step 4 passes `--plan` to
+    `init-ledger.sh`. `adopt.md` does the same for the work that comes next; `ticket.md` has a short
+    form for a new large group. Their trials (`trials/challenge-*`) are written, not run:
+    `UNVERIFIED` that the text changes behaviour. **Upgrade:** none; it applies to the next new
+    project, adoption or large group. A coordinator's running session keeps the old text until it
+    rereads the procedure.
   - Verification debt with unit, age and who it waits on (#116): the ROADMAP's table gains `Unit`,
     `Since` and `Waits on` (agent, owner, money, device, deploy). `ledger-lint.sh` warns, never
     fails, about an `agent` row older than 14 days or without a readable `Since`. The coordinator

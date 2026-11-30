@@ -13,11 +13,25 @@ Adoption changes how work is tracked, not the product.
 - Any existing coordination notes: a ledger, handover notes, memory files, a plan.
 - Running agent sessions and what they are doing.
 
-## Step 2 - propose a profile (one message, then wait)
+## Step 2 - challenge what comes next, then propose a profile
+Ask the owner to tell all of what they want next (one open question, unless they already did),
+then follow `kickoff.md` steps 1a to 1c for **that next work**, with what step 1 found given to
+the subagent as facts. The directions are: as told, a smaller one, an opposite one, do not build
+it. What exists is not put in question, nor is stack or structure: they are as found.
+- The owner wants only the process, no new work or direction: say so in the proposal and skip the
+  challenge.
+- "Do not build" stops that work, not the adoption, unless the owner says so. Once a ledger
+  exists it gets a `DECISIONS.md` row; until then `kickoff.md` 1c says where it is recorded.
+- The work goes on: draft it as a `PLAN.md` with "Objections" and "Rejected options"
+  (`kickoff.md` step 2) and check it with `bash "<plugin>/scripts/plan-check.sh" <PLAN.md>`.
+  After approval it goes into the project's plan document, or with none into `docs/PLAN.md` of
+  the unit that starts the work, in the docs PR of step 4.
+
+Then propose, in one message, and wait.
 Draft `PROFILE.md` from `references/templates/PROFILE.md` so that it describes how the project
 already works, and list separately what you would change and why (for example: an agent that
 idles → `per-issue`; no release rule → groups plus a safety ceiling; decisions cited but defined nowhere →
-`DECISIONS.md`). Ask the owner to approve. **Change nothing before the owner approves.**
+`DECISIONS.md`). Ask the owner to approve both drafts. **Change nothing before the owner approves.**
 
 ## Step 3 - create or migrate the ledger
 - No ledger: `bash "<plugin>/scripts/init-ledger.sh" <ledger-dir> --name "<Project>" --owner <github-user>`.
