@@ -47,49 +47,7 @@ done
 d="$(state_dir "$sid")" || silent
 reports="$d/reports"
 
-# Agent of this coordinator? A sent report, or the brief's line in a user message.
-if [[ ! -s "$reports" ]]; then
-  command -v python3 >/dev/null 2>&1 || silent
-  tr="$(json_get "$input" transcript_path)"
-  if [[ -z "$tr" || ! -f "$tr" ]]; then
-    tr="${ANTIGRAVITY_BRAIN_DIR:-$HOME/.gemini/antigravity/brain}/$sid/.system_generated/logs/transcript.jsonl"
-    if [[ ! -f "$tr" ]]; then
-      tr=""
-      for f in "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects"/*/"$sid".jsonl; do [[ -f "$f" ]] && { tr="$f"; break; }; done
-    fi
-  fi
-  [[ -n "$tr" && -f "$tr" ]] || silent
-  python3 -I - "$tr" "$to" <<'PY' 2>/dev/null || silent
-import json, re, sys
-n = re.escape(sys.argv[2])   # bold as in the brief template, or plain and ending the clause
-pat = re.compile(r"Your coordinator is the session (?:\*\*" + n + r"\*\*|" + n + r"(?=[;.,)]|[ \t]*$))", re.M)
-def text_of(c):   # a user message's own text; None for tool results
-    if isinstance(c, str):
-        return c
-    if isinstance(c, list):
-        if any(isinstance(b, dict) and b.get("type") == "tool_result" for b in c):
-            return None
-        return "\n".join(b.get("text", "") for b in c if isinstance(b, dict) and b.get("type") == "text")
-    return None
-with open(sys.argv[1], encoding="utf-8", errors="replace") as fh:
-    for line in fh:
-        try:
-            r = json.loads(line)
-        except ValueError:
-            continue
-        if not isinstance(r, dict):
-            continue
-        t = None
-        if r.get("type") == "user" and not r.get("isMeta") and not r.get("isSidechain"):
-            m = r.get("message")
-            t = text_of(m.get("content")) if isinstance(m, dict) else None
-        elif r.get("type") == "USER_INPUT":   # Antigravity
-            t = r.get("content") if isinstance(r.get("content"), str) else None
-        if t and pat.search(t):
-            sys.exit(0)
-sys.exit(1)
-PY
-fi
+is_agent_of "$input" "$sid" "$to" || silent
 
 head_local="$(git -C "$top" rev-parse -q --verify HEAD 2>/dev/null)" || head_local=""
 pushed="$(git -C "$top" rev-parse -q --verify '@{push}' 2>/dev/null)" \

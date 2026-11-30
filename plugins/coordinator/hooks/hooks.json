@@ -19,6 +19,11 @@
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/merge-reminder.sh\"",
             "timeout": 45
+          },
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/agent-soft-reminder.sh\" tool",
+            "timeout": 15
           }
         ]
       },
@@ -69,6 +74,11 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/stall-notice.sh\"",
+            "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/agent-soft-reminder.sh\" prompt",
             "timeout": 15
           }
         ]

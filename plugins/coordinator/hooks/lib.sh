@@ -290,3 +290,61 @@ kit_notice() {
   printf '%s\n' "$new" >"$d/kit-notified" 2>/dev/null || return 0
   kit_rotate_text "$run" "$new"
 }
+
+# session_transcript <json> <sid> -> the session's transcript: the input's transcript_path, else
+# the Antigravity brain file, else the session's file in the Claude Code projects.
+session_transcript() {
+  local t f
+  t="$(json_get "$1" transcript_path)"
+  if [[ -z "$t" || ! -f "$t" ]]; then
+    t="${ANTIGRAVITY_BRAIN_DIR:-$HOME/.gemini/antigravity/brain}/$2/.system_generated/logs/transcript.jsonl"
+    if [[ ! -f "$t" ]]; then
+      t=""
+      for f in "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects"/*/"$2".jsonl; do [[ -f "$f" ]] && { t="$f"; break; }; done
+    fi
+  fi
+  [[ -n "$t" && -f "$t" ]] || return 1
+  printf '%s' "$t"
+}
+
+# is_agent_of <json> <sid> <reportTo>: 0 when the session is an agent of that coordinator: it sent
+# a report (report-sent.sh), or a user message of its transcript (never an attachment, a meta
+# message or a tool result) holds the brief's line "Your coordinator is the session **<reportTo>**".
+# No python3 or no transcript: only a sent report marks an agent.
+is_agent_of() {
+  local d t
+  d="$(state_dir "$2")" || return 1
+  [[ -s "$d/reports" ]] && return 0
+  command -v python3 >/dev/null 2>&1 || return 1
+  t="$(session_transcript "$1" "$2")" || return 1
+  python3 -I - "$t" "$3" <<'PY' 2>/dev/null
+import json, re, sys
+n = re.escape(sys.argv[2])   # bold as in the brief template, or plain and ending the clause
+pat = re.compile(r"Your coordinator is the session (?:\*\*" + n + r"\*\*|" + n + r"(?=[;.,)]|[ \t]*$))", re.M)
+def text_of(c):   # a user message's own text; None for tool results
+    if isinstance(c, str):
+        return c
+    if isinstance(c, list):
+        if any(isinstance(b, dict) and b.get("type") == "tool_result" for b in c):
+            return None
+        return "\n".join(b.get("text", "") for b in c if isinstance(b, dict) and b.get("type") == "text")
+    return None
+with open(sys.argv[1], encoding="utf-8", errors="replace") as fh:
+    for line in fh:
+        try:
+            r = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(r, dict):
+            continue
+        t = None
+        if r.get("type") == "user" and not r.get("isMeta") and not r.get("isSidechain"):
+            m = r.get("message")
+            t = text_of(m.get("content")) if isinstance(m, dict) else None
+        elif r.get("type") == "USER_INPUT":   # Antigravity
+            t = r.get("content") if isinstance(r.get("content"), str) else None
+        if t and pat.search(t):
+            sys.exit(0)
+sys.exit(1)
+PY
+}
