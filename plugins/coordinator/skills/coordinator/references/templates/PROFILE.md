@@ -123,7 +123,10 @@ Everything else goes through an issue for the owning unit.
 ## 9. Deploy
 
 - Where prod runs: <host / platform / URL>; which checkout and branch is deployed: <repo, branch>.
-- Who deploys: <owner | a named ops agent | CI>. The coordinator never deploys.
+- Who deploys: <the product's coordinator (default) | owner | a named ops agent | CI>. Whoever it is
+  deploys only after the owner approved the release.
+- Smoke after a deploy: <what is checked>. A red smoke stops and reports to the owner; no automatic
+  rollback. Rollback is the owner's call unless this line says otherwise: <owner | named agent>.
 - Deploy-only items that no gate can check (a prod migration, a real device, a live webhook) are
   merged as `UNVERIFIED: <what>` and kept as their own debt class "Deploy-only" in
   `ROADMAP.md` "Verification debt", cleared by whoever deploys.
