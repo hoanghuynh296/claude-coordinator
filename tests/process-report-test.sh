@@ -120,6 +120,7 @@ write("z/subagents/agent-h1.jsonl", [call("h1", "10:01:00", "a", inp=M)])
 write("b.jsonl", [title("Agent: x #2"), call("b1", "09:00:00.000", "b", cr=250_000), call("b2", "19:59:59.999", "b", cr=250_001),
     call("b3", "20:00:00", "b", inp=M), call("b4", "20:00:00.500", "b", inp=M), call("b5", "08:59:59.999", "b", inp=M),
     {**call("b6", "10:00:00", "b", inp=M), "timestamp": None}])
+write("n.jsonl", [title("a question"), call("n1", "10:00:00", "n", inp=M), title("Coordinator: x"), call("n2", "10:01:00", "n", inp=M)])
 write("h.jsonl", [title("Agent: x #3"), call("k1", "10:00:00", "h", inp=100_000, model="claude-haiku-5-5"),
     call("k2", "10:00:00", "h", inp=100_001, model="claude-haiku-5-5")])
 write("m.jsonl", [title("Agent: x #4, #5"), call("m1", "10:00:00", "m", inp=M)])
@@ -144,6 +145,7 @@ python3 -I "$script" report "$tmp/u" "${window[@]}" --prs "$tmp/uprs.json" --gen
 check "a fork sorted after its original: subagents and reports stay with the original" 'assert near(issues[1]["cost"], 12) and near(issues[77]["cost"], 4) and prs[10]["ready_heads"] == 1 and s["sessions_any_ready"] == 2, (issues.keys(), s)'
 check "a nested subagent follows its root session" 'assert ses["a/h2"]["issues"] == [1] and "a/h2" not in na'
 check "window is [since, until) to the fraction; outside and timeless calls are counted" 'assert issues[2]["calls"] == 2 and d["calls_outside_window"] == 3 and d["calls_without_time"] == 1 and issues[2]["partial"], (issues[2], d)'
+check "a session named after its first calls has its later role" 'assert ses["n"]["role"] == "coordinator" and near(sum(e["cost"] for e in o["not_attributable"] if e["id"] == "n"), 8)'
 check "exactly 250,000 is not over" 'assert near(issues[2]["over"], .0500002), issues[2]'
 check "long-prompt price only above the limit" 'assert near(issues[3]["cost"], .01 + .0500005), issues[3]'
 check "a title with several issues is not attributable" 'assert "several issues" in na["m"]["reason"]'
@@ -177,6 +179,8 @@ for body, want in [("Closes #1, #2", {1, 2}), ("Closes #1 and #2", {1, 2}), ("Fi
         ("Closes #1, o/y#2 and #3", {1, 3}), ("see #9", set()), ("discloses #9", set())]:
     eq(load(body=body)["refs"], want, body)
 eq(load(title="work (#3, o/y#4)")["refs"], {3}, "title")
+eq(m.pr_numbers(m.opening("x" * 153 + " PR #198 at")), [], "a cut number")
+eq(load(title="after PR #500 (#3)")["refs"], {3}, "a PR is no issue")
 for title, head, base, want in [("Release the lock on exit", "fix/lock", "develop", False), ("Release v1.2.0", "x", "main", True), ("chore: release 0.14.0", "x", "main", True),
         ("Sync", "develop", "main", True), ("Sync", "main", "develop", True), ("Merge main into develop", "x", "develop", True), ("t", "release/v1", "main", True),
         ("t", "release-1.2", "main", True), ("t", "release-lock-fix", "develop", False), ("t", "backmerge/v1", "develop", True), ("Back-merge v1 into develop", "x", "develop", True),
@@ -197,6 +201,7 @@ mkdir "$tmp/empty"
 refused "missing folder exits 2" 2 "no such file" report "$tmp/nope" "${window[@]}"
 refused "missing folder beside a good one exits 2" 2 "no such file" report "$tmp/u" "$tmp/nope" "${window[@]}"
 refused "empty folder exits 2" 2 "no transcripts" report "$tmp/empty" "${window[@]}"
+python3 -I "$script" report "$tmp/u" "$tmp/empty" "${window[@]}" 2>&1 >/dev/null | grep -q "no transcripts in .*empty" && ok "an empty folder beside a good one warns" || bad "an empty folder beside a good one warns"
 refused "a +07:00 time exits 2" 2 "UTC" report "$tmp/u" --since 2026-01-02T09:00:00+07:00 --until 2026-01-02T20:00:00Z
 refused "a window in the wrong order exits 2" 2 "in order" report "$tmp/u" --since 2026-01-03T09:00:00Z --until 2026-01-02T20:00:00Z
 refused "a missing PR file exits 2" 2 "nope.json" report "$tmp/u" "${window[@]}" --prs "$tmp/nope.json"
@@ -230,6 +235,7 @@ PY
 grep -q "PR 2 lists 3000 files" "$tmp/e" && [[ $(grep -c warning "$tmp/e") -eq 1 ]] && ok "fetch warns at the file limit" || bad "fetch warns at the file limit"
 export PATH="$tmp/bin:$PATH"
 GH_MODE=fail refused "a gh failure shows its stderr, exit 1" 1 "HTTP 403: rate limit" fetch o/x --since 2026-01-01T00:00:00Z --out "$tmp/none.json"
+grep -q 'timeout=60' "$script" && ok "gh has a timeout" || bad "gh has a timeout"
 GH_MODE=html refused "a gh answer that is no JSON, exit 1" 1 "gh api" fetch o/x --since 2026-01-01T00:00:00Z --out "$tmp/none.json"
 refused "fetch refuses a local time" 2 "UTC" fetch o/x --since 2026-01-01 --out "$tmp/none.json"
 [[ ! -e "$tmp/none.json" ]] && ok "a failed fetch writes nothing" || bad "a failed fetch writes nothing"

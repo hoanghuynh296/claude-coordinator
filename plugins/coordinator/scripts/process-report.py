@@ -371,6 +371,7 @@ def report(a):
         sid = f.session[:8] + (f"/{f.agent[:8]}" if f.sub else "")
         s = sessions.setdefault(sid, {"id": sid, "role": role, "kind": "reviewer" if reviewer else "subagent" if f.sub else "main",
                                       "issues": set(), "max_context": 0, "runs": {}, "calls": 0, "cost": 0.0, "over": 0.0})
+        s["role"] = role if s["role"] == "other" else s["role"]  # named after its first calls
         s["max_context"] = max(s["max_context"], c["ctx"])
         s["issues"] |= {issue} - {None}
         add({0: s}, 0, c)
