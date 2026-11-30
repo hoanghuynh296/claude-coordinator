@@ -264,6 +264,14 @@ lane jobs; run it locally with the template path when a change touches `bootstra
 ## Changes
 
 - **Unreleased**
+  - Lean tools, where they apply (#91): a desktop worktree session reads project settings from the
+    main checkout's root, a CLI session from its worktree, so on the desktop the set needs a main
+    checkout that holds it. `disableClaudeAiConnectors` has no effect in desktop sessions and
+    `skillOverrides` none on plugin skills; the catalog's `cloudflare:*` overrides are replaced by
+    `enabledPlugins` `"cloudflare@synced": false` (documented, not run). Deny rules for the app's
+    in-process servers are `UNVERIFIED` and no desktop saving is claimed (`profile.md`, "Tools";
+    `audit.md` step 14). **Upgrade (each unit repo with a lock):** re-run `install-guards.sh --tools
+    "<groups>" <worktree>`, commit both files through a PR, then fast-forward the main checkout.
   - Model and effort by tier (#94): the coordinator picks `Run: <tier>/<effort>, <reason>` per
     task (`light`, `standard`, `strong`; effort `medium` by default) and maps the tier to its
     runtime; the kit names no model and both agents' definitions dropped theirs. The PROFILE
@@ -332,7 +340,8 @@ lane jobs; run it locally with the template path when a change touches `bootstra
     a failed run; nothing to delete first).
   - Lean agent tools reach existing unit repos (#56, release group "Upgrades and
     parity", v0.14.0). No existing repo had `.claude/lean-tools.lock.json`, and agent first calls
-    still cost 73-85k tokens (a lean set saves about 25k per call). `references/profile.md` and the
+    still cost 73-85k tokens (the saving first expected here, about 25k per call, did not appear
+    in desktop worktree sessions: #91). `references/profile.md` and the
     PROFILE template name the owner-approved default groups per unit kind (`none` for API, docs and
     CLI; `browser semi-design` for web UI; `ios-simulator` for iOS; plus `cloudflare` for units that
     deploy there), and the unit table has a `Tools` column (the old `Tools:` line stays valid).
@@ -634,10 +643,13 @@ lane jobs; run it locally with the template path when a change touches `bootstra
      missing (catalog entries are already there), run it again with `--adopt-existing`. Commit
      `.claude/settings.json` and `.claude/lean-tools.lock.json` (`git add -f` when the repo
      ignores `.claude/`), open the PR into the integration branch, review and merge it per `review-merge.md`. If a
-     project rule leaves these files to the unit, make it an issue for that unit instead.
-  7. **Agents.** Rotate each running agent once its current PR is merged: only a session started in
-     a worktree that has the merged settings gets the lean set, and its brief's "Tools:" line
-     names the groups. `blocked: need tool <group>` → add the group to the row, re-run step 6.
+     project rule leaves these files to the unit, make it an issue for that unit instead. Then
+     fast-forward the unit's main checkout: desktop worktree sessions read their settings there,
+     CLI sessions in their own worktree. No saving is claimed on the desktop (#91; `profile.md`,
+     "Tools").
+  7. **Agents.** Rotate each running agent once its current PR is merged: only a new
+     session gets the lean set, on the desktop from the main checkout (step 6), in the CLI from its
+     worktree; its brief's "Tools:" line names the groups. `blocked: need tool <group>` → add the group to the row, re-run step 6.
   8. **Audit.** Run `audit.md` (step 13 prunes finished worktrees daily, 0.11.0; step 14 the kit
      check, #54; step 15 stalled workers, #59), then set `Kit: 0.14.0 (...)` under `Updated:` in
      `COORDINATION.md`. A step still open keeps the old `Kit:` value; name it in the report.
