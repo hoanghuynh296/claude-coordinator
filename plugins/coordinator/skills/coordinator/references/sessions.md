@@ -139,7 +139,8 @@ opened or steered by the owner and end with the coordinator's session.
   rotation guard hook measures the coordinator's on every owner turn, and `review-merge.md`
   step 9 measures an agent's before its Next. In a unit turned on with `install-guards.sh
   --agent`, the agent soft reminder hook also tells an agent past soft or hard what rule 12 of its
-  brief asks: one line, at most once per turn, again only after 50k more, never a block
+  brief asks: one line, at most once per turn, again only after 50k more (the crossing to hard is said at once, also in a turn
+  with its soft line), never a block
   (`UNVERIFIED` on Antigravity). Past **soft**: send no new issue; the session
   finishes its current issue (PR, gate green), writes its handover and is replaced. Past
   **hard**: it stops at the next safe point (commit, push), writes a full handover, reports

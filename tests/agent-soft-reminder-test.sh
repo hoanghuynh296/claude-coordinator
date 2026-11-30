@@ -58,6 +58,37 @@ usage a1 410000
 out="$(tool a1)"
 has  "past hard: the hard text"               'Agent at 410k / hard 400k' "$out"
 has  "hard: asks for blocked: rotate"         'report \"blocked: rotate\"' "$out"
+none "hard line given: silent in that turn"   "$(usage a1 900000; tool a1)"
+agent h1 380000; has "380k: the soft line"    'Agent at 380k / soft' "$(prompt h1)"
+usage h1 399999; none "still soft, same turn: silent" "$(tool h1)"
+usage h1 405000; has "380k -> 405k: hard at once, in the same turn" 'Agent at 405k / hard 400k' "$(tool h1)"
+usage h1 425000; none "then silent: once in the turn" "$(tool h1)"
+none "next turn, 20k more: silent"            "$(prompt h1)"
+usage h1 456000; has "51k past the hard line, same turn" 'Agent at 456k / hard' "$(tool h1)"
+agent h2 260000; tool h2 >/dev/null; usage h2 900000
+has  "one long turn 260k -> 900k: hard line"  'Agent at 900k / hard' "$(tool h2)"
+agent h3 380000; prompt h3 >/dev/null; usage h3 401000
+has  "a crossing seen by a prompt"            '"UserPromptSubmit","additionalContext":"Agent at 401k / hard' "$(prompt h3)"
+usage h3 300000; none "hard compacted to 300k: silent" "$(prompt h3)"
+usage h3 345000; none "45k above that: silent" "$(prompt h3)"
+usage h3 351000; has  "51k above that: soft line" 'Agent at 351k / soft' "$(prompt h3)"
+agent h4 260000; tool h4 >/dev/null; usage h4 410000
+for i in 1 2 3 4; do tool h4 >"$w/par.$i" & done; wait
+eq   "parallel calls at the crossing: one hard line" 1 "$(cat "$w"/par.* | grep -o 'Agent at' | wc -l | tr -d ' ')"
+bound='{"type":"system","subtype":"compact_boundary","content":"Conversation compacted"}'
+summ='{"type":"user","isCompactSummary":true,"message":{"role":"user","content":"This session is being continued"}}'
+agent k1 420000; printf '%s\n%s\n' "$bound" "$summ" >>"$(tp k1)"
+none "compacted, no usage since: silent"      "$(prompt k1)"
+agent k2 420000; printf '%s\n' "$summ" >>"$(tp k2)"; none "... a summary alone" "$(prompt k2)"
+agent k3 420000; printf '%s\n' "$bound" >>"$(tp k3)"; none "... a boundary alone" "$(prompt k3)"
+printf '{"type":"assistant","isSidechain":true,"message":{"usage":{"input_tokens":5}}}\n' >>"$(tp k1)"
+none "a subagent's usage does not count"      "$(prompt k1)"
+usage k1 30000; none "after it, small: silent" "$(prompt k1)"
+usage k2 255000; has "after it, past soft: line" 'Agent at 255k / soft' "$(prompt k2)"
+agent z1 260000; prompt z1 >/dev/null
+printf '{"type":"assistant","message":{"usage":{"input_tokens":0,"cache_read_input_tokens":0}}}\n' >>"$(tp z1)"
+none "a zero usage: silent"                   "$(prompt z1)"
+usage z1 261000; none "... and soft-at is kept" "$(prompt z1)"
 usage a1 100000; none "compacted below soft: silent" "$(prompt a1)"
 usage a1 251000; has "past soft again: line"  'Agent at 251k / soft 250k' "$(tool a1)"
 agent a2 260000
@@ -69,6 +100,7 @@ none "tool below soft measures"               "$(tool a3)"
 usage a3 260000
 none "measured less than EVERY ago: silent"   "$(tool a3)"
 has  "a prompt measures anyway"               'Agent at 260k' "$(prompt a3)"
+agent a5 260000; has "EVERY=08 is eight, not octal" 'Agent at 260k' "$(COORDINATOR_SOFT_EVERY=08 tool a5)"
 unset COORDINATOR_SOFT_EVERY; agent a4 200000; tool a4 >/dev/null; usage a4 260000
 none "default throttle"                       "$(tool a4)"
 export COORDINATOR_SOFT_EVERY=0
@@ -89,6 +121,9 @@ none "registered coordinator: silent"         "$(prompt coord)"
   printf '{"type":"user","message":{"content":[{"type":"tool_result","content":"%s"}]}}\n' "$line"; } >"$(tp owner)"; usage owner 300000
 none "owner session (line only in attachments, meta, tool result): silent" "$(prompt owner)"
 printf '{"type":"user","message":{"content":"Your coordinator is the session **Coordinator: Demo Two**."}}\n' >"$(tp b3)"; usage b3 300000
+[[ ! -e "$COORDINATOR_HOME/state/owner" ]] && ok "owner prompt: no state written" || bad "owner state written"
+none "owner tool call: silent"                "$(tool owner)"
+eq   "owner tool call: only the time stamp"   soft-checked "$(ls "$COORDINATOR_HOME/state/owner")"
 none "agent of another coordinator: silent"   "$(prompt b3)"
 mkdir -p "$COORDINATOR_HOME/state/owner"; echo "1 ready - abc" >"$COORDINATOR_HOME/state/owner/reports"
 has  "a sent report marks an agent"           'Agent at 300k' "$(prompt owner)"
@@ -109,6 +144,11 @@ agent c6 130000; none "two ledgers list the clone: defaults" "$(prompt c6)"
 rm -rf "$w/ledger2"
 agent c7 130000; has "a ledger that is gone does not count" 'soft 120k' "$(prompt c7)"
 rm -f "$w/ledger/coordination/PROFILE.md"
+mkdir -p "$w/ledger3"; prof 110k 200k >"$w/ledger3/PROFILE.md"; touch "$w/ledger3/COORDINATION.md"
+bash "$plugin/scripts/register.sh" coord3 "$w/ledger3" "$W" >/dev/null
+agent c8 130000; has "the worktree itself is the registered unit" 'soft 110k' "$(prompt c8 "$W")"
+agent c9 130000; none "... not for the main checkout" "$(prompt c9)"
+agent c10 130000; has "exported CDPATH"        'soft 110k' "$(CDPATH="$w:/:$U" prompt c10 "$W")"
 
 echo "--- fails open"
 none "no transcript"                           "$(prompt ghost)"
@@ -131,6 +171,11 @@ has  "the same session is reminded otherwise"  'Agent at 300k' "$(prompt d1)"
 mkdir -p "$w/kit/hooks"; cp "$hook" "$w/kit/hooks/"; printf 'if\n' >"$w/kit/hooks/lib.sh"; rc=0
 out="$(printf '{}' | /bin/bash "$w/kit/hooks/agent-soft-reminder.sh" prompt 2>&1)" || rc=$?
 eq   "a broken lib.sh: exit 0, no output"      "0:" "$rc:$out"
+for l in 'exit 2' 'x="$unset_variable"'; do
+  printf '%s\n' "$l" >"$w/kit/hooks/lib.sh"; rc=0
+  out="$(printf '{}' | /bin/bash "$w/kit/hooks/agent-soft-reminder.sh" prompt 2>&1)" || rc=$?
+  eq "a fatal error ($l): still exit 0, no output" "0:" "$rc:$out"
+done
 agent d4 300000; has "python3 json path"       'Agent at 300k' "$(COORDINATOR_NO_JQ=1 prompt d4)"
 
 echo "--- Antigravity (PreInvocation; transcript with usage records)"
@@ -159,6 +204,9 @@ h = json.load(open(os.path.join(p, "hooks", "hooks.json")))["hooks"]
 got = [(ev, e.get("matcher"), x["command"].rsplit(" ", 1)[1]) for ev in h for e in h[ev] for x in e["hooks"] if n in x["command"]]
 assert sorted(got, key=str) == [("PostToolUse", "Bash", "tool"), ("UserPromptSubmit", None, "prompt")], got
 a = json.load(open(os.path.join(p, "hooks.json")))["coordinator-hooks"]
+for e in h["UserPromptSubmit"] + h["PostToolUse"]:
+    assert all(x["timeout"] == 15 for x in e["hooks"] if n in x["command"])
+assert a["PreInvocation"][0]["command"].endswith(n) and a["PreInvocation"][0]["timeout"] == 70   # last in the chain
 assert [ev for ev in a if n in json.dumps(a[ev])] == ["PreInvocation"]
 PY
 

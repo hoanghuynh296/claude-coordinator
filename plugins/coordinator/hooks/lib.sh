@@ -312,9 +312,9 @@ session_transcript() {
 # message or a tool result) holds the brief's line "Your coordinator is the session **<reportTo>**".
 # No python3 or no transcript: only a sent report marks an agent.
 is_agent_of() {
-  local d t
-  d="$(state_dir "$2")" || return 1
-  [[ -s "$d/reports" ]] && return 0
+  local t
+  [[ "$2" =~ ^[A-Za-z0-9_-]+$ ]] || return 1
+  [[ -s "$COORD_HOME/state/$2/reports" ]] && return 0   # no state_dir: it creates the folder
   command -v python3 >/dev/null 2>&1 || return 1
   t="$(session_transcript "$1" "$2")" || return 1
   python3 -I - "$t" "$3" <<'PY' 2>/dev/null

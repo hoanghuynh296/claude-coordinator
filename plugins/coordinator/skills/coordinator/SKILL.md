@@ -26,7 +26,7 @@ Output contracts (ledger, `ledger-lint.sh`, issues, PRs, `PR ready:`, `Draft rea
 
 - Silent: the merge reminder and the Next-sent note (the merge is recorded, the Stop guard blocks): send the Next unprompted (`review-merge.md` step 9).
 - No builder exemption in the edit guard (a builder needs `--no-guard`); no merge let-through in the rotation guard.
-- `UNVERIFIED` whether PreInvocation hooks run (CI-watch reminder, rotation line): run `ci-watch.sh` on every `PR ready:`; measure per `coordinator-register.md` step 9.
+- `UNVERIFIED` whether PreInvocation hooks run (CI-watch reminder, rotation line, agent soft reminder): run `ci-watch.sh` on every `PR ready:`; measure per `coordinator-register.md` step 9.
 
 Primitives:
 
