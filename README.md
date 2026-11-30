@@ -163,7 +163,7 @@ files, review checklist, pitfalls, packs, templates) and two agents: `coordinato
 | Guard | What it stops |
 |---|---|
 | Edit guard (PreToolUse hook) | a registered coordinator editing anything inside a unit except the planning files the profile allows. Understands several units, also when they sit inside the ledger folder. `register.sh --allow <glob>` sets the allowed files; `--no-guard` switches it off for projects whose profile lets the coordinator write code. On Claude Code a `coordinator:oneoff-builder` subagent may write inside its own worktree `<unit>/.claude/worktrees/builder-<name>/`; on Antigravity, whose hook input names no subagent, builders still need `--no-guard` |
-| Merge reminder (PostToolUse hook on Bash) | a registered coordinator forgetting, after `gh pr merge <N>`, to tell the author what is next or to archive a `per-issue` agent's session. It looks up only a plain `gh pr merge` whose repo is certain (a PR URL, `-R` / `GH_REPO=` prefix, or no `cd` on the line; `echo gh pr merge 9` does not count), confirms each PR with `gh pr view` (one 20 s deadline for all; `--auto` included, since a ready PR merges at once) and records `owner/repo#N` as "pending Next" only when it is MERGED (state in `~/.claude/coordinator/state/<session>/`); when gh cannot answer, or the merge has any other shape (`bash -c`, `if`, `$(...)`, `env`, an exported `GH_REPO`, ...), it only reminds |
+| Merge reminder (PostToolUse hook on Bash) | a registered coordinator forgetting, after `gh pr merge <N>`, to tell the author what is next or to archive a `per-issue` agent's session. It looks up only a plain `gh pr merge` whose repo is certain (a PR URL, `-R` / `GH_REPO=` prefix, or only harmless commands beside it; `echo gh pr merge 9` does not count), confirms each PR with `gh pr view` (one 20 s deadline for all; `--auto` included, since a ready PR merges at once) and records `owner/repo#N` as "pending Next" only when it is MERGED (state in `~/.claude/coordinator/state/<session>/`); when gh cannot answer, or the merge has any other shape (`bash -c`, `if`, `$(...)`, `env`, ...), it only reminds |
 | Next sent (PostToolUse hook on `SendMessage` and `send_message`) | clears a PR when any message the coordinator sends holds `PR #N merged` (or `PR owner/repo#N merged`, needed when N is pending in two repos) and a `Next:` line, whatever the recipient |
 | CI watch reminder (UserPromptSubmit hook, and PostToolUse on `ReadNotifications` / `FetchInboxMessage`) | a registered coordinator receiving "PR ready" and forgetting to start the background CI watch: it is reminded in that turn, with a ready-to-run `ci-watch.sh` command for each PR link in the message. A reminder, never a block; without python3, or when its reader crashes, "PR ready" anywhere in the text is enough (fail open) |
 | Next guard (Stop hook) | a coordinator ending its turn while a merged PR's author has not been told `PR #N merged. Next: ...`: the stop is blocked with the PRs and the message format; at most 3 blocks per turn, then a warning. `scripts/next-clear.sh <session> <owner/repo#N> "<reason>"` clears a PR whose author cannot be messaged, logging the reason to the ledger's `coordination/next-cleared.md` |
@@ -307,12 +307,12 @@ lane jobs; run it locally with the template path when a change touches `bootstra
     worktree. **Upgrade:** a running dev server no longer keeps its worktree: `git worktree lock` a
     preview that must stay.
   - merge-reminder looks up and records only an allow-list of shapes (#20): `[GH_REPO=x/y] gh pr merge`
-    with literal arguments, as one command of a plain list. A github.com PR URL names its repo; with
-    `-R` or the `GH_REPO=` prefix only harmless commands and `cd` may stand beside it; with neither, a
-    `cd` before or after the merge is enough for the generic reminder (the hook sees the directory
-    after the command). Everything else that may run a merge (`bash -c`, `if`, `$(...)`, `sudo`, `env`,
-    an exported `GH_REPO`, `GH_HOST`, another host, an unknown flag) is reminded without a lookup;
-    some of these were recorded before. Text in heredocs, quotes and comments stays silent.
+    with literal arguments, as a top-level command of a plain list. With `-R` or a github.com PR URL
+    whatever stands beside it does not matter (except `GH_HOST`). Without, only harmless commands may:
+    a `cd` before or after the merge (the hook sees the directory after the command), an exported
+    `GH_REPO` or a missing `cwd` is enough for the generic reminder. Everything else that may run a
+    merge (`bash -c`, `if`, `$(...)`, `sudo`, `env`, another host, an unknown flag) is reminded without
+    a lookup; some of these were recorded before. Text in heredocs, quotes and comments stays silent.
     Also missing from the #11 entry: the CI watch reminder fails open (no python3, or its reader
     crashes: "PR ready" anywhere in the text reminds). Tests cover a reader crash in both hooks.
     **Upgrade:** none.

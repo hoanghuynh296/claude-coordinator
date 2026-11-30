@@ -6,13 +6,13 @@
 #     scripts/next-clear.sh;
 #   - reminds it to send that message and to archive a per-issue agent's session.
 # Only a small allow-list of shapes is looked up and can be recorded: `[GH_REPO=x/y] gh pr merge`
-# with literal arguments, as one command of a plain list (words, quotes without expansion,
-# redirections, joined by ; | && || newline). Its repo must be certain: a github.com PR URL; or -R /
-# GH_REPO= with nothing but harmless commands and cd beside it; or none of these and only harmless
-# commands beside it (`cwd` is the directory AFTER the command, so a cd on either side counts).
-# Anything else that may run a merge (bash -c, $(...), if, env, export, a variable, an unknown flag,
-# another host, ...) gets the reminder with no lookup and no record. Heredoc bodies, comments and
-# quoted text are silent, unless a shell, $(...) or backticks on the line could run them.
+# with literal arguments, as a top-level command of a plain list (words, quotes, $X, $(...),
+# redirections, joined by ; | && || newline). With -R or a github.com PR URL whatever stands beside
+# it does not matter (GH_HOST anywhere does). Without, the repo must be certain: nothing but harmless
+# commands beside it (with GH_REPO= also a cd), and a `cwd` that exists (it is the directory AFTER the
+# command, so a cd on either side counts). Anything else that may run a merge (bash -c, $(...), if,
+# env, a variable, an unknown flag, another host, ...) gets the reminder with no lookup and no record.
+# Heredoc bodies, comments and quoted text are silent, unless a shell, $(...) or backticks could run them.
 # Whether the merge happened is not guessed from the output or the exit code (a `; echo ok` or
 # `|| true` hides a failure, `&& git pull` can fail after a real merge): each PR is looked up with
 # `gh pr view` and recorded only when its state is MERGED, whatever the exit code (with --auto too:
@@ -67,18 +67,22 @@ try:
     deadline = time.monotonic() + float(sys.argv[4])   # one budget for every gh call
 except (IndexError, ValueError):
     deadline = time.monotonic() + 20
-cmd = re.sub(r"\\\n", "", cmd)          # line continuations
-token = re.compile(r"""(?P<sp>[ \t]+|\#[^\n]*)|(?P<redir>[0-9]*(?:>>?|<)(?:&(?P<fd>[0-9]))?|&>>?)|(?P<sep>&&|\|\||[;|\n])
-    |(?P<word>(?:'[^']*'|"[^"$`\\]*"|[\w./:@%+,=~-])(?:'[^']*'|"[^"$`\\]*"|[\w./:@%+,=~\#-])*)""", re.X)
+sq, var = r"'[^']*'", r"\$(?:\w+|\{\w+\}|[?#])"
+sub = r"""\$\((?:'[^']*'|"[^"$`\\]*"|[^()'"`\\\#<])*\)"""        # $(...), nothing nested but plain quotes
+dq = r'"(?:[^"$`\\]|\\[\s\S]|' + var + "|" + sub + ')*"'
+atom = "|".join([sq, dq, sub, var, r"\\[^\n]", r"[\w./:@%+,=~-]"])
+token = re.compile(r"(?P<sp>[ \t]+|\\\n|#[^\n]*)|(?P<redir>[0-9]*(?:>>?|<)(?:&(?P<fd>[0-9]+))?|&>>?)|(?P<sep>&&|\|\||[;|\n])"
+                   r"|(?P<word>(?:" + atom + r")(?:" + atom + r"|#|\\\n)*)")
 opts = r"(?:\s+-\S+(?:\s+[^\s-]\S*)?)*\s+"
 may_merge = re.compile(r"\bgh" + opts + "pr" + opts + r"merge\b")
-shells = re.compile(r"\b(sh|bash|zsh|dash|ksh|eval|xargs|ssh|source|trap|alias)\b")
+shells = re.compile(r"(?<![\w.-])(sh|bash|zsh|dash|ksh|eval|xargs|ssh|source|trap|alias)(?![\w.-])")
 slug = re.compile(r"(?:github\.com/)?([\w.-]+/[\w.-]+)")
 
 def commands(text):
-    """The simple commands of a plain list (words, quotes without expansion, redirections, joined by
-    ; | && || newline), each as (unquoted words, first word as written); None when there is more to it."""
-    out, words, raw, i, target = [], [], "", 0, False
+    """The simple commands of a plain list (words, quotes, redirections, joined by ; | && || newline;
+    $X and $(...) are words nobody can read), each as [(value, as written)]; None when there is more
+    to it. The value of a word that is not literal is the word as written."""
+    out, words, i, target = [], [], 0, False
     while i < len(text):
         m = token.match(text, i)
         if not m:
@@ -86,8 +90,8 @@ def commands(text):
         i = m.end()
         if m.group("word"):
             if not target:              # a redirection's target is no argument
-                raw = raw if words else m.group()
-                words.append(re.sub(r"""'([^']*)'|"([^"]*)\"""", lambda q: q.group(1) or q.group(2) or "", m.group()))
+                raw = re.sub("(" + dq + "|" + sq + r")|\\\n", lambda q: q.group(1) or "", m.group())
+                words.append((raw if expands(raw) else re.sub(r"""'([^']*)'|"([^"]*)\"""", lambda q: q.group(1) or q.group(2) or "", raw), raw))
             target = False
         elif not m.group("sp"):
             if target:                  # a redirection without a target: <<, >|, <(
@@ -95,24 +99,35 @@ def commands(text):
             if m.group("redir"):
                 target = not m.group("fd")
             else:
-                out.append((words, raw)); words, raw = [], ""
-    return None if target else [c for c in out + [(words, raw)] if c[0]]
+                out.append(words); words = []
+    return None if target else [c for c in out + [words] if c]
 
-def merge_args(words, raw):
-    """(repo or None, number, --auto, is a URL) of [GH_REPO=x/y] gh pr merge <literal arguments>, or None."""
-    repo, pr, auto = None, None, False
-    if raw.startswith("GH_REPO="):
-        repo, words = raw[8:], words[1:]
-    if words[:3] != ["gh", "pr", "merge"]:
+def expands(raw):
+    return bool(re.search(r"[$`\\]", re.sub("(" + dq + ")|" + sq, lambda q: q.group(1) or "", raw)))
+
+def merge_args(words):
+    """(repo or None, number, --auto, explicit) of [GH_REPO=x/y] gh pr merge <literal arguments>, or
+    None. explicit: -R or a PR URL, which depend on neither the directory nor GH_REPO."""
+    repo, pr, auto, explicit = None, None, False, False
+    if words[0][1].startswith("GH_REPO="):
+        repo, words = words[0][1][8:], words[1:]
+    if [w for w, _ in words[:3]] != ["gh", "pr", "merge"]:
         return None
     args = iter(words[3:])
-    for a in args:
-        if a in ("-R", "--repo"):
-            repo = next(args, "")
-        elif a.startswith("--repo="):
-            repo = a[7:]
-        elif a in ("-t", "--subject", "-b", "--body", "-F", "--body-file", "-A", "--author-email", "--match-head-commit"):
-            next(args, "")
+    for a, raw in args:
+        flag, eq, val = a.partition("=")
+        if flag == "--match-head-commit":                      # its value may be "$SHA"
+            word = raw[len(flag) + 1:] if eq else next(args, ("", ""))[1]
+            if expands(word) and not re.fullmatch(r'"\$(\w+|\{\w+\})"', word):
+                return None
+        elif expands(raw):
+            return None
+        elif flag in ("-R", "--repo") or a.startswith("-R"):
+            explicit = True
+            repo = next(args, ("", ""))[0] if a in ("-R", "--repo") else re.sub(r"^(--repo|-R)=?", "", a)
+        elif flag in ("--subject", "--body", "--body-file", "--author-email") or a in ("-t", "-b", "-F", "-A"):
+            if not eq and expands(next(args, ("", ""))[1]):
+                return None
         elif a == "--auto":
             auto = True
         elif a.startswith("-"):
@@ -128,7 +143,7 @@ def merge_args(words, raw):
     n, r = re.fullmatch(r"#?([0-9]+)", pr or ""), slug.fullmatch(repo or "")
     if not n or (repo is not None and not r):
         return None
-    return r and r.group(1), n.group(1), auto, False
+    return r and r.group(1), n.group(1), auto, explicit
 
 def kind(words):
     """"same": it cannot change which repo a merge on this line means (the directory, the environment,
@@ -152,19 +167,27 @@ if plain is None:
         text = cmd
     elif not re.search(r"\$\(|`", text):
         text = re.sub(r"""\\.|"(?:\\.|[^"\\])*"|'[^']*'|(?<![^\s;&|(])\#[^\n]*""", " ", text, flags=re.S)
+    text = re.sub(r"(?<!\\)((?:\\\\)*)\\\n", r"\1 ", text)     # line continuations, after the comments went
     if may_merge.search(text):
         found.append("")
 else:
-    parsed = [(merge_args(*c), c[0]) for c in plain]
-    kinds = {kind(w) for a, w in parsed if not a}
-    for a, w in parsed:
-        if a:
-            repo, num, auto, url = a
-            sure = url or "other" not in kinds and (repo or "cd" not in kinds)
-            found.append((repo, num, auto) if sure else (repo or "") + "#" + num)
-        elif kind(w) == "other" and may_merge.search(cmd if shells.search(w[0]) else " ".join(w)) and \
-                not (w[0] in ("printf", "gh", "git") and not {"pr", "merge"} <= set(w)):
+    parsed = [(merge_args(c), [w for w, _ in c], [raw for _, raw in c]) for c in plain]
+    kinds = {kind(w) for a, w, _ in parsed if not a}
+    for a, w, raws in parsed:
+        run = [x for x in raws if expands(x) and "$(" in x]      # $(...) runs, whatever the command is
+        if run:
+            kinds.add("other")
+        if any(may_merge.search(x) for x in run):
             found.append("")
+        elif not a and kind(w) == "other" and (
+                any(shells.fullmatch(os.path.basename(x)) for x in w) and may_merge.search(cmd)
+                or {"pr", "merge"} <= set(w) and may_merge.search(" ".join(w))):
+            found.append("")
+    for a, _, _ in parsed:
+        if a:
+            repo, num, auto, explicit = a
+            sure = explicit or "other" not in kinds and (repo or "cd" not in kinds and os.path.isabs(cwd) and os.path.isdir(cwd))
+            found.append((repo, num, auto) if sure and "GH_HOST" not in cmd else (repo or "") + "#" + num)
 for f in found:
     if isinstance(f, str):
         print("SKIP", f); continue
@@ -196,7 +219,7 @@ for f in found:
     else:
         print("OPEN", ref, data.get("state", "?"))
 PY
-result="$(python3 -I -c "$reader" "${COORDINATOR_GH:-gh}" "${cwd:-$PWD}" "$cmd" "${COORDINATOR_GH_DEADLINE:-20}")" \
+result="$(python3 -I -c "$reader" "${COORDINATOR_GH:-gh}" "$cwd" "$cmd" "${COORDINATOR_GH_DEADLINE:-20}")" \
   || result="SKIP"   # a crash of the reader reminds instead of going silent
 
 recorded=(); notes=""

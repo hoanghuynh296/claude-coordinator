@@ -322,7 +322,7 @@ for mode in jq python3; do
       bash "$root/plugins/coordinator/scripts/next-clear.sh" coord-1 "$k" "test" >/dev/null 2>&1; done; }
   # issue #20's cases, and a cd in any nesting
   unsure "cd ../other && bash -c 'gh pr merge 111'" "GH_REPO=x/y bash -c 'gh pr merge 111'" \
-    'export GH_REPO=x/y; gh pr merge 111' 'export GH_REPO=x/y && gh pr merge 111' "export GH_REPO=x/y && gh pr merge 111 -R o/r" \
+    'export GH_REPO=x/y; gh pr merge 111' 'export GH_REPO=x/y && gh pr merge 111' \
     'cd ../other && eval "gh pr merge 111"' 'echo "$(cd ../o; echo $(gh pr merge 111))"' 'if true; then cd ../o; gh pr merge 111; fi' \
     '{ cd ../o; gh pr merge 111; }' $'true && \\\ncd ../o && gh pr merge 111' '. ./env.sh && gh pr merge 111' 'f() { gh pr merge 111; }; cd ../o; f'
   # finding 1: cwd is the directory after the command
@@ -353,6 +353,28 @@ for mode in jq python3; do
   # finding 7: a full PR URL names its repo
   looked 'o/r3#111' 'cd ../o && gh pr merge https://github.com/o/r3/pull/111' 'export GH_REPO=x/y; gh pr merge https://github.com/o/r3/pull/111' \
     'GH_REPO=x/y gh pr merge https://github.com/o/r3/pull/111 -R x/y'
+  # round two, 1: a line continuation is none inside a comment or after an escaped backslash
+  unsure $'gh pr merge 111 # x \\\ncd ../o' $'gh pr merge 111 \\\n; cd ../o' $'(gh pr \\\nmerge 111)'
+  looked 'o/r#111' $'# note \\\ngh pr merge 111' $'echo a\\\\\ngh pr merge 111' $'gh pr merge 11\\\n1'
+  # 2: no repo and no valid cwd
+  for d in "" "$tmp/gone" .; do
+    expect_out "cwd '$d': reminder only" "NOT looked up" "$(tmp="$d" mj 'gh pr merge 111')"
+    expect_eq  "cwd '$d': nothing recorded" "$before" "$(pend coord-1)"
+    expect_out "cwd '$d', -R given: recorded" "merged x/y#111." "$(tmp="$d" mj 'gh pr merge 111 -R x/y')"
+    bash "$root/plugins/coordinator/scripts/next-clear.sh" coord-1 'x/y#111' "test" >/dev/null 2>&1
+  done
+  # 3: -R or a URL: whatever stands beside it; without, the strict list
+  looked 'x/y#111' 'X=$(git rev-parse HEAD); gh pr merge 111 -R x/y --match-head-commit "$X"; echo "rc=$?"' 'git -C ../o pull; gh pr merge 111 -Rx/y' \
+    $'set -e\ncd ../o\ngh pr merge 111 -R=x/y --subject=a' 'export GH_REPO=o/r && gh pr merge 111 --repo=x/y' 'GH_REPO=o/r gh pr merge 111 -R x/y; source x' \
+    'echo "it\"s"; gh pr merge 111 -R x/y --match-head-commit="${X}"' "X=\$(gh pr view 1 -q '.a|(.b)'); echo \$X; gh pr merge 111 -R x/y" 'gh pr merge 111 -R x/y 2>&12'
+  unsure 'GH_REPO=x/y gh pr merge 111; source x' 'X=$(date); gh pr merge 111' 'echo "$(date)"; gh pr merge 111' 'GH_HOST=h; gh pr merge https://github.com/o/r/pull/111' \
+    'gh pr merge 111 -R x/y --match-head-commit $X' 'gh pr merge 111 -R x/y --body "$X"' 'gh pr merge 111 -R "$R"' 'gh pr merge "$N" -R x/y' 'echo "'"'"'$(gh pr merge 111)'"'"'"' \
+    'GH_REPO="x/y" gh pr merge 111' '"GH_REPO=x/y" gh pr merge 111' 'gh pr merge 111 -R x/y --match-head-commit=$X' 'gh pr merge 111 -R x/y --admin=$X'
+  expect_out "a merge inside \$(...) beside a recorded one is reminded" "A merge: not a plain" "$(mj 'a=$(gh pr merge 112 -R o/r); gh pr merge 111 -R x/y')"
+  bash "$root/plugins/coordinator/scripts/next-clear.sh" coord-1 'x/y#111' "test" >/dev/null 2>&1
+  # 4: a shell is a command word
+  quiet 'ledger-commit.sh "then gh pr merge 111"' 'git add a.sh && git commit -m "gh pr merge 111"' 'git add a.sh *; git commit -m "gh pr merge 111"' "echo '\$(gh pr merge 111)'"
+  for c in sh bash zsh dash ksh eval xargs ssh source trap alias sudo\ sh /bin/sh; do unsure "$c \"gh pr merge 111\""; unsure "(true); $c 'gh pr merge 111'"; done
   mj 'GH_REPO=x/y gh pr merge 111 && gh pr merge 112' >/dev/null
   expect_eq "a GH_REPO= prefix holds for its own command only" "${before}x/y#111 o/r#112 " "$(pend coord-1)"
   for k in x/y#111 o/r#112; do bash "$root/plugins/coordinator/scripts/next-clear.sh" coord-1 "$k" "test" >/dev/null 2>&1; done
