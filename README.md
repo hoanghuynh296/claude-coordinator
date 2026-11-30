@@ -264,6 +264,10 @@ lane jobs; run it locally with the template path when a change touches `bootstra
 ## Changes
 
 - **Unreleased**
+  - `merge-pr.sh` closes the linked issues after a merge into a non-default base (#90):
+    `closingIssuesReferences` is empty there, so it also reads the PR body for `close[sd]`,
+    `fix(es|ed)` and `resolve[sd]` with `#N` or `owner/repo#N` (several per body; not in code
+    blocks or inline code; `Refs #N` closes nothing), each issue once. **Upgrade:** none.
   - Who deploys (#93): the product's coordinator deploys, after the owner approved the release; a
     red smoke stops and reports, with no automatic rollback; a profile may name another deployer.
     `profile.md` section 9, the PROFILE template, `milestone-close.md` and `roles.md` agree.
