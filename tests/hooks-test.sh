@@ -332,8 +332,8 @@ for mode in jq python3; do
   quiet $'git commit -m "$(cat <<\'EOF\'\nit\'s `x`: gh pr merge 111\nEOF\n)"' \
     $'gh pr create --title "fix merge" --body "$(cat <<-\'EOF\'\n\tdon\'t\n\tgh pr merge 111\n\tEOF\n)"' \
     $'git add x # gh pr merge 111' 'gh issue create --body "use gh pr merge 111"' 'printf "gh pr merge 111"' 'echo "a $X"; echo "gh pr merge 111"' \
-    $'echo $X # it\'s gh pr merge 111'
-  unsure $'bash <<EOF\ngh pr merge 111\nEOF' $'cat <<EOF\n$(gh pr merge 111)\nEOF' 'echo "gh pr merge 111" | sh' 'echo $X; sh -c "gh pr merge 111"' \
+    "echo \"a \$X\"; echo 'gh pr merge 111'" $'echo $X # it\'s gh pr merge 111'
+  unsure $'bash <<EOF\ngh pr merge 111\nEOF' $'cat <<EOF\n$(gh pr merge 111)\nEOF' $'cat <<\'EOF\' && gh pr merge 111\nx\nEOF' 'echo "gh pr merge 111" | sh' 'echo $X; sh -c "gh pr merge 111"' \
     'echo "$(echo "a"; gh pr merge 111)"'
   # finding 3: the repo is not guessed
   unsure 'timeout 9 env -C ../o gh pr merge 111' 'time env -C ../o gh pr merge 111' 'command env -C ../o gh pr merge 111' 'eval "$X"; gh pr merge 111' \
@@ -344,11 +344,11 @@ for mode in jq python3; do
     'GH_REPO=x/y GH_HOST=ghe.x gh pr merge 111' 'export GH_HOST=ghe.x; gh pr merge 111 -R x/y' 'gh pr merge https://ghe.x/o/r/pull/111' \
     'gh pr merge 111 -R ghe.x/o/r'
   # finding 5: redirections are not arguments; exactly one literal PR
-  unsure 'gh pr merge --squash 2>&1' 'gh pr merge > 2' 'gh pr merge 111 2' 'gh pr merge 111 --unknown 2' 'gh pr merge #111' 'gh pr merge 111 >| f' 'gh pr merge 111 &'
+  unsure 'gh pr merge --squash 2>&1' 'gh pr merge > 2' 'gh pr merge 111 2' 'gh pr merge 111 --unknown 2' 'gh pr merge 111 --unknown' 'gh pr merge 111 >' 'gh pr merge #111' 'gh pr merge 111 >| f' 'gh pr merge 111 &'
   # finding 6: a real merge in another shape is never silent
   unsure 'gh pr -R x/y merge 111' '/opt/bin/gh pr merge 111' "/bin/bash -c 'gh pr merge 111'" "bash -e -u -o pipefail -c 'gh pr merge 111'" '! gh pr merge 111'
   looked 'o/r#111' $'gh pr \\\nmerge 111 \\\n  --squash' 'gh pr merge 111 --squash --delete-branch 2>&1 | tail -3' 'gh pr merge 111 -sd >out 2>/dev/null' \
-    'gh pr merge "#111" -t "a; b" --admin' "gh pr merge 111 --body 'x \$y' --match-head-commit abc; gh pr view 111" 'gh pr merge 2>&1 111'
+    'gh pr merge "#111" -t "a; b" --admin' "gh pr merge 111 --body 'x \$y' --match-head-commit abc; gh pr view 111" 'gh pr merge 2>&1 111' 'gh pr merge 111 # done' 'gh pr merge 111 &>out' 'gh pr merge 111 --author-email a@b -F f'
   looked 'x/y#111' 'GH_REPO=x/y gh pr merge 111' 'cd ../o && GH_REPO=x/y gh pr merge 111' 'cd ../o; gh pr merge 111 --repo=x/y' 'gh pr merge 111 -R github.com/x/y && pushd ../o'
   # finding 7: a full PR URL names its repo
   looked 'o/r3#111' 'cd ../o && gh pr merge https://github.com/o/r3/pull/111' 'export GH_REPO=x/y; gh pr merge https://github.com/o/r3/pull/111' \

@@ -71,7 +71,7 @@ cmd = re.sub(r"\\\n", "", cmd)          # line continuations
 token = re.compile(r"""(?P<sp>[ \t]+|\#[^\n]*)|(?P<redir>[0-9]*(?:>>?|<)(?:&(?P<fd>[0-9]))?|&>>?)|(?P<sep>&&|\|\||[;|\n])
     |(?P<word>(?:'[^']*'|"[^"$`\\]*"|[\w./:@%+,=~-])(?:'[^']*'|"[^"$`\\]*"|[\w./:@%+,=~\#-])*)""", re.X)
 opts = r"(?:\s+-\S+(?:\s+[^\s-]\S*)?)*\s+"
-may_merge = re.compile(r"\bgh" + opts + "pr" + opts + r"merge\b(?!-)")
+may_merge = re.compile(r"\bgh" + opts + "pr" + opts + r"merge\b")
 shells = re.compile(r"\b(sh|bash|zsh|dash|ksh|eval|xargs|ssh|source|trap|alias)\b")
 slug = re.compile(r"(?:github\.com/)?([\w.-]+/[\w.-]+)")
 
@@ -165,7 +165,7 @@ else:
         elif kind(w) == "other" and may_merge.search(cmd if shells.search(w[0]) else " ".join(w)) and \
                 not (w[0] in ("printf", "gh", "git") and not {"pr", "merge"} <= set(w)):
             found.append("")
-for f in dict.fromkeys(found):
+for f in found:
     if isinstance(f, str):
         print("SKIP", f); continue
     repo, num, auto = f
