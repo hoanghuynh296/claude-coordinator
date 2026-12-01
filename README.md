@@ -360,9 +360,11 @@ lane jobs; run it locally with the template path when a change touches `bootstra
     2. **Verification debt (#116), each ledger:** add the three columns `Unit`, `Since`, `Waits on`
        to "Verification debt" and fill them. Optional (#109): add the "Reviews due" table.
     3. **Risk areas (#113), each project with risk areas in section 6:** give each open risk-area
-       issue that was not handed out a Spec section.
-    4. **Live proof (#114), each project with outside integrations:** give each open issue that was
-       not handed out the `Live proof:` line.
+       issue that was not handed out a Spec section and have it approved by the Reviewer before its
+       agent starts; work already started needs nothing.
+    4. **Live proof (#114), each project with outside integrations:** give each open issue built
+       on one that was not handed out the `Live proof:` line; work already started counts as
+       `waiting` (a debt row at its merge).
     5. **Packs (#115), each project with packs:** send the Packs line and rule 4's "Packs:"
        paragraph once to running agent sessions, or at the next brief.
     6. **Ledger:** set `Kit: 0.15.0 (...)` under `Updated:` in `COORDINATION.md`.
