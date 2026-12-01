@@ -319,6 +319,16 @@ lane jobs; run it locally with the template path when a change touches `bootstra
     `UNVERIFIED` that the text changes behaviour. **Upgrade:** none; it applies to the next new
     project, adoption or large group. A coordinator's running session keeps the old text until it
     rereads the procedure.
+  - Verification debt with unit, age and who it waits on (#116): the ROADMAP's table gains `Unit`,
+    `Since` and `Waits on` (agent, owner, money, device, deploy). `ledger-lint.sh` warns, never
+    fails, about an `agent` row older than 14 days or without a readable `Since`. The coordinator
+    puts `agent` rows first in the unit's backlog (`audit.md` step 6; nothing blocks other work);
+    rows that wait on the owner are one line in `status.md`. Also in the "Reviews due" check: `Review by`,
+    `Review` and `Measured by` are found by name, a due or review column wins over another date,
+    a bare `##` ends the section, an indented `<!--` hides nothing, a very long line of comments is
+    read in linear time. **Upgrade (each ledger):** re-run `install-guards.sh <ledger-dir>`
+    (the pre-commit hook runs a copy of the lint), then add the three columns to "Verification debt" and
+    fill them (they are found by name). The old three-column table stays valid and is not checked.
 - **0.14.1** (2026-11-30): a patch release, the release group "Group Process phases 0 and 1": the
   process measured (`process-report.py`), cheaper and clearer model and effort choices, a CI watch
   that follows run ids, and fixes to merge-reminder, `merge-pr.sh`, `prune-worktrees.sh` and the

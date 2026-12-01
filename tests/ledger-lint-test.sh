@@ -281,7 +281,7 @@ printf '#### Group Nhóm → v0.11.0\n' >> "$w/r20/coordination/ROADMAP.md"
 locales="$(locale -a 2>/dev/null || true)"
 for loc in en_US.ISO8859-1 en_US.US-ASCII; do
   if grep -qx "$loc" <<<"$locales"; then
-    rc=0; out="$(LC_ALL="$loc" bash "$scripts/ledger-lint.sh" "$w/r20" 2>&1)" || rc=$?
+    rc=0; out="$(env LC_ALL="$loc" bash "$scripts/ledger-lint.sh" "$w/r20" 2>&1)" || rc=$?
     if [[ $rc -eq 0 && "$out" == *"was due 2020-01-01"* && "$out" == *"needs its size"* ]]; then pass=$((pass+1)); echo "PASS reviews: non-ASCII text under $loc"
     else failn=$((failn+1)); echo "FAIL reviews: $loc rc=$rc: $out"; fi
   else echo "SKIP reviews: locale $loc is missing"; fi
@@ -292,6 +292,113 @@ if grep -q 'Reviews due' "$w/r12/coordination/ROADMAP.md"; then failn=$((failn+1
 expect_lint "reviews: a ledger without the table is clean" ok "$w/r12" "0 error(s), 1 warning(s)"
 echo "Waits on C-778." >> "$w/r12/COORDINATION.md"
 expect_lint "reviews: without the table, errors still fail" fail "$w/r12" "1 error(s), 1 warning(s)"
+
+# columns found by name (#116): each header warns about its past date alone, and only when read right
+n=0
+while IFS= read -r line; do
+  n=$((n+1)); section "c$n" "${line%%=*}" "${line#*=}"
+  expect_lint "reviews: columns '${line%%=*}'" ok "$w/c$n" "0 error(s), 2 warning(s)"
+  expect_lint "reviews: ... the date is the right one" ok "$w/c$n" "was due $past"
+done <<L
+| Group | Why | Measured by | Review by |=| web | faster | none | $past |
+| Review | Group | Why | Measures |=| $past | web | faster | none |
+| Group | Why | Release date | Due | Measure |=| web | faster | $future | $past | none |
+| Group | Why | Release date | Measure | Next review |=| web | faster | $future | none | $past |
+| Review notes | Date | Group | Why | Measure |=| to read | $past | web | faster | none |
+| Group | Why | Due diligence | Measure | Review date |=| web | faster | yes | none | $past |
+| Reason for review | Group | Measure | Date |=| asked | web | none | $past |
+| Group | Why | Measure | Last review | Due |=| web | faster | none | $future | $past |
+| Group | Last review date | Why | Measure | Due |=| web | $future | faster | none | $past |
+| Group | Review | Why | Measure | Due date |=| web | $future | faster | none | $past |
+| Review | Why | Measure | Due | Group |=| went well | faster | none | $past | web |
+| Group | Why | Measure | Post-release review | Due |=| web | faster | none | yes | $past |
+| Group | Why | Measure | Post-release review | Date |=| web | faster | none | yes | $past |
+| Group | Why | Date | Review | Measure |=| web | faster | $future | $past | none |
+| Review | Date | Group | Why | Measure |=| $past | $future | web | faster | none |
+| Group | Reason it is due | Measure | Date |=| web | faster | none | $past |
+| Group | Why | Measure | Release date | Review by |=| web | faster | none | $future | $past |
+| Group | Planned review day | Why | Measure |=| web | $past | faster | none |
+L
+section c20 "| Due | Group | Why | Measure |" "| $future | web | faster | none |" "## Reviews due" "| web | faster | none | $past |"
+expect_lint "reviews: a new heading reads its rows by position again" ok "$w/c20" "review of 'web' was due $past"
+expect_lint "reviews: ... and nothing else" ok "$w/c20" "2 warning(s)"
+section c21 "| Group | Why | Measure | Review date |" '````' '```' "| a | | | soon |" '````js' "| b | | | soon |" '````' "| web | faster | none | $past |"
+expect_lint "reviews: only the same fence alone on its line closes a block" ok "$w/c21" "review of 'web' was due $past"
+expect_lint "reviews: ... rows in the block are not read" ok "$w/c21" "2 warning(s)"
+section c22 "| Group | Why | Measure | Review date |" "##" "| x | | | soon |"
+expect_lint "reviews: a bare ## ends the section" ok "$w/c22" "1 warning(s)"
+for pad in "    " "$(printf '\t')" "$(printf '  \t')"; do
+  section c23 "| Group | Why | Measure | Review date |" "${pad}<!--" "| web | faster | none | $past |"
+  expect_lint "reviews: an indented <!-- is code and hides nothing" ok "$w/c23" "was due $past"
+done
+section c24 "| Group | Why | Measure | Review date |" "   <!-- a" "| x | | | soon |" "    --><!-- b" "| y | | | soon |" "--> <!-- c -->| web | faster | none | $past |"
+expect_lint "reviews: comments that close and reopen on one line" ok "$w/c24" "was due $past"
+expect_lint "reviews: ... rows inside them are not read" ok "$w/c24" "2 warning(s)"
+section c25 "| Group | Why | Measure | Review date |" "$(python3 -c 'print("<!---->" * 150000)')" "| web | faster | none | $past |"
+t0=$SECONDS; expect_lint "reviews: a 1 MB line of comments" ok "$w/c25" "was due $past"
+if [[ $((SECONDS - t0)) -lt 10 ]]; then pass=$((pass+1)); echo "PASS reviews: the comment line is read in linear time"
+else failn=$((failn+1)); echo "FAIL reviews: the comment line took $((SECONDS - t0)) s"; fi
+
+# "Verification debt" (#116): warnings only. "1 warning(s)" is the unfilled profile alone.
+new6="| What | Where | Verified by | Unit | Since | Waits on |"
+debt() { # dir header row... : a fresh ledger whose Verification debt table is this one
+  local d="$1"; shift; fresh "$d"
+  python3 -I - "$w/$d/coordination/ROADMAP.md" "$@" <<'PY'
+import re, sys
+p = sys.argv[1]; s = open(p, encoding="utf-8").read()
+head = sys.argv[2]; table = [head, "|---" * (head.count("|") - 1) + "|"] + sys.argv[3:]
+s, n = re.subn(r"(?ms)^\| What \| Where \| Verified by \|.*?\n\n", lambda m: "\n".join(table) + "\n\n", s)
+assert n == 1, "the template has no Verification debt table"
+open(p, "w", encoding="utf-8").write(s)
+PY
+}
+old14="$(days_ago 14)"; old15="$(days_ago 15)"
+if grep -qF "$new6" "$w/r0/coordination/ROADMAP.md"; then pass=$((pass+1)); echo "PASS debt: the template has the new columns"
+else failn=$((failn+1)); echo "FAIL debt: the template lacks the new columns"; fi
+debt d1 "$new6" "| login on staging | #12 | run the e2e | web | $old15 | agent |"
+expect_lint "debt: agent row over 14 days is a warning" ok "$w/d1" "debt 'login on staging' of web waits on an agent since $old15 (15 days, limit 14)"
+expect_lint "debt: ... and the only one, no error" ok "$w/d1" "0 error(s), 2 warning(s)"
+debt d2 "$new6" "| a | #1 | x | web | $old14 | agent |" "| b | #2 | x | web | $future | agent |"
+expect_lint "debt: 14 days is not over 14 days; a future date is fine" ok "$w/d2" "1 warning(s)"
+debt d3 "$new6" "| a | #1 | x | web | $old15 | owner |" "| b | #2 | x | web | 2020-01-01 | money |" "| c | #3 | x | web | 2020-01-01 | device (an agent helps) |" \
+  "| d | #4 | x | web | soon | deploy |" "| e | #5 | x | web | 2020-01-01 |  |" "| f | #6 | x |" "| g | #7 | x | web | 2020-01-01 | agent-owned device |" "|  |  |  |  |  |  |"
+expect_lint "debt: rows that wait on something else, short and empty rows are clean" ok "$w/d3" "1 warning(s)"
+n=0
+for v in '`agent`' Agent agents 'an agent' 'any agent' 'agent (CI run)' 'agent, then owner'; do
+  n=$((n+1)); debt "d4$n" "$new6" "| a | #1 | x | web | $old15 | $v |"
+  expect_lint "debt: '$v' is an agent" ok "$w/d4$n" "waits on an agent since $old15"
+done
+n=0
+for v in "" "<YYYY-MM-DD>" "2026-02-30" "last week" "$old15 $old14"; do
+  n=$((n+1)); debt "d5$n" "$new6" "| a | #1 | x | web | $v | agent |"
+  expect_lint "debt: agent row with Since '$v' is a warning" ok "$w/d5$n" "without a readable Since"
+done
+debt d6 "| Waiting for | Since | Unit | Claim |" "| agent | $old15 | api | token refresh |" "" "### Deploy-only" "" "| What | Where | Verified by |" "|---|---|---|" "| agent | 2020-01-01 | agent |"
+expect_lint "debt: columns by name, any order" ok "$w/d6" "debt 'token refresh' of api waits"
+expect_lint "debt: an old-form table next to it is not checked" ok "$w/d6" "2 warning(s)"
+for h in Waits-on "Waiting on" "Wait for" waits_on "**Waits on**"; do
+  debt d61 "| What | Since | $h |" "| a | $old15 | agent |"
+  expect_lint "debt: a column named '$h'" ok "$w/d61" "waits on an agent since $old15"
+done
+# the old three-column form, and half-upgraded tables: not checked
+debt d7 "| What | Where | Verified by |" "| login, agent since 2020-01-01 | #12 | agent |" "| b | | soon |"
+expect_lint "debt: the old three-column form is unchanged" ok "$w/d7" "0 error(s), 1 warning(s)"
+debt d8 "| What | Where | Verified by | Waits on |" "| a | #1 | x | agent |"
+expect_lint "debt: no Since column: not checked" ok "$w/d8" "1 warning(s)"
+debt d9 "| What | Where | Verified by | Since |" "| a | #1 | agent | 2020-01-01 |"
+expect_lint "debt: no Waits on column: not checked" ok "$w/d9" "1 warning(s)"
+debt d10 "$new6" "## Verification debt" "| a | #1 | x | web | 2020-01-01 | agent |"
+expect_lint "debt: rows under a new heading without a header are not checked" ok "$w/d10" "1 warning(s)"
+fresh d11; sed -i.bak '/^## Verification debt/,$d' "$w/d11/coordination/ROADMAP.md"; rm "$w/d11/coordination/ROADMAP.md.bak"
+expect_lint "debt: a ROADMAP without the section is clean" ok "$w/d11" "0 error(s), 1 warning(s)"
+printf '## Elsewhere\n%s\n|---|---|---|---|---|---|\n| a | | | web | 2020-01-01 | agent |\n' "$new6" >> "$w/d11/coordination/ROADMAP.md"
+expect_lint "debt: tables of other sections are not read" ok "$w/d11" "1 warning(s)"
+sed 's/^    max_days, today, cols = .*$/    raise RuntimeError("boom")/' "$scripts/ledger-lint.sh" > "$w/broken-lint.sh"
+rc=0; out="$(bash "$w/broken-lint.sh" "$w/r2" 2>&1)" || rc=$?
+if [[ $rc -eq 0 && "$out" == *"'Verification debt' could not be checked (RuntimeError: boom)"* && "$out" == *"was due $past"* ]]; then pass=$((pass+1)); echo "PASS debt: a crash in the check is a warning, the reviews are still read"
+else failn=$((failn+1)); echo "FAIL debt: crash rc=$rc: $out"; fi
+debt d12 "$new6" "| a | #1 | x | web | $old15 | agent |"; echo "Waits on C-779." >> "$w/d12/COORDINATION.md"
+expect_lint "debt: errors of other rules still fail" fail "$w/d12" "1 error(s), 2 warning(s)"
 
 [[ -n "${KEEP:-}" ]] || rm -rf "${w:?}"
 echo "passed $pass, failed $failn"

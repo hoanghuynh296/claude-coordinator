@@ -61,7 +61,9 @@ Template: `templates/ROADMAP.md`. The goal in two lines; milestones with exit cr
 cadence uses them; then, per unit, the ordered release groups, each headed
 `Group <name> → vX.Y.Z (large|small)` and holding its issues (`#N title`, "blocked on" where
 needed) and the verification debt that blocks it; then the verification debt list: every `UNVERIFIED` claim, with
-what would verify it.
+what would verify it, its unit, since when, and what it waits on (agent, owner, money, device,
+deploy). Rows that wait on `agent` go first in the unit's backlog, and other work is still handed out; rows that wait
+on the owner are one line in the status report. The old form (What, Where, Verified by) stays valid.
 
 A large group says `Why:` and `Measure:` under its heading. When it is released it leaves the
 backlog as one row of "Reviews due" (group, why, measure or `none`, review date). The
@@ -102,7 +104,8 @@ the Owner queue, an item with "not" before the finished word, or one with a live
 (waits, open, needs, until, check, `UNVERIFIED`, a `#ref`). A handover note over 150 lines or
 10k characters (`HANDOVER_MAX_LINES`, `HANDOVER_MAX_CHARS`) is a warning: knowledge goes to the
 unit's docs. A "Reviews due" row past its date, with a missing field or with an unreadable date is a
-warning, never an error. Budgets are set in the environment or in `<ledger>/.ledger-lint` (`KEY=VALUE`). It exits nonzero on errors, and `install-guards.sh <ledger-repo>` installs a
+warning, never an error; so is a "Verification debt" row that has waited on `agent` for more than 14
+days or has no readable `Since` (a table without both columns is not checked). Budgets are set in the environment or in `<ledger>/.ledger-lint` (`KEY=VALUE`). It exits nonzero on errors, and `install-guards.sh <ledger-repo>` installs a
 pre-commit hook that runs a copy of it, so a broken ledger is not committed (re-run
 `install-guards.sh` after upgrading the plugin; without python3 the hook warns and lets the commit through). Procedure `audit.md`
 runs it together with the checks that need judgement and installs the hook where it is missing.

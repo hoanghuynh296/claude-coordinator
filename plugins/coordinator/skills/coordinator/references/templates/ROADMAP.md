@@ -44,10 +44,11 @@ reviewed by the coordinator, then deleted, or gets a later date. Measure may be 
 ## Verification debt
 
 Every claim merged as `UNVERIFIED`, with what would verify it. Cleared at release.
+Since is YYYY-MM-DD. Waits on: agent, owner, money, device or deploy. `agent` rows go first in the unit's backlog.
 
-| What | Where | Verified by |
-|---|---|---|
-| <claim> | <PR or file> | <the check that would settle it; who can run it> |
+| What | Where | Verified by | Unit | Since | Waits on |
+|---|---|---|---|---|---|
+| <claim> | <PR or file> | <the check that would settle it; who can run it> | <unit> | <YYYY-MM-DD> | <agent, owner, money, device or deploy> |
 
 ## Release notes draft
 
