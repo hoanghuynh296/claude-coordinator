@@ -549,6 +549,51 @@ head = re.search(r"^\| What \|.*$", part("templates/ROADMAP.md", "## Verificatio
 for col in [c.strip() for c in head.strip("|").split("|")]:
     assert re.search(r"\b" + col + r"\b", rm[rm.index("in the same turn:"):]), f"review-merge: debt column {col}"
 PY
+# Packs before "PR ready" (#115): the brief names the packs and runs their lists in rule 4, every
+# pack has the section the rule names, and the lists and the Reviewer's two checks have one home.
+python3 -I - "$plugin" <<'PY' && ok "packs: brief, lists, checklist and Reviewer agree" || bad "packs: a part is missing (see above)"
+import glob, os, re, sys
+p = sys.argv[1]; ref = os.path.join(p, "skills/coordinator/references")
+def read(f): return open(os.path.join(ref, f), encoding="utf-8").read()
+def need(where, t, *words):
+    t = " ".join(t.split())
+    for w in words: assert w in t, f"{where}: {w}"
+def cut(t, start, end): return t[t.index(start):].split(end)[0]
+brief = read("templates/unit-brief.md")
+need("brief line", cut(brief, "\nPacks: <", "\n\n"), "profile section 6", "absolute path", "`none`")
+rule4 = cut(brief, "\n4. Gate:", "\n5. ")
+need("rule 4", cut(rule4, "\n   Packs: ", "\n5. "), "before that report", '"Checklist" of each pack on the Packs line',
+     "fix what fails", "`Pack check: <pack>:", "UNVERIFIED: <items you could not check", "After fixes, again for what they touch")
+packs = sorted(glob.glob(os.path.join(ref, "packs/*.md")))
+assert packs, "no packs"
+lists = {}
+for f in packs:
+    n = os.path.basename(f); t = read("packs/" + n)
+    assert len(re.findall(r"^## Checklist \(adds to the core checklist\)$", t, re.M)) == 1, f"{n}: one Checklist section"
+    lists[n] = cut(t, "## Checklist (", "\n## ")
+ui, saas = lists["ui-product.md"], lists["saas-multitenant.md"]
+need("ui-product", ui, "Focus and keyboard", "without a mouse", "always visible", "Escape closes it", "focus returns to what opened it",
+     "Focus is not lost", "an input method composes", "Every control has a name", "focus goes to the first wrong field")
+need("saas-multitenant", saas, "**Migrations:**", "old and the new code both run", "runs in batches", "**Locks:**",
+     "without blocking writes", "lock timeout", "No network call inside a transaction", "**Data exposure:**",
+     "never the whole record", "its tenant policy from its first migration", "as another tenant and as a lower role")
+check = read("review-checklist.md")
+need("checklist", cut(check, "## Evidence", "\n## "), "author's `Pack check:` line", "`templates/unit-brief.md` rule 4",
+     "go through the pack's list yourself", 'say so under "Unverified", no finding by itself')
+need("checklist", cut(check, "## Correctness", "\n## "), "The tests would catch the bug", "fails on the old code",
+     "No error is swallowed silently", "who learns that it failed", "says why in the code")
+need("reviewer", open(os.path.join(p, "agents/reviewer.md"), encoding="utf-8").read(), "errors swallowed silently",
+     "tests that would not catch the bug", '(checklist, "Correctness")')
+homes = {r"Pack\s+check:": ["templates/unit-brief.md", "review-checklist.md"], r"who\s+learns\s+that": ["review-checklist.md"],
+         r"fails\s+on\s+the\s+old\s+code": ["review-checklist.md"], r"without\s+a\s+mouse": ["packs/ui-product.md"],
+         r"Data\s+exposure": ["packs/saas-multitenant.md"]}
+for dp, _, fs in os.walk(p):
+    for f in fs:
+        if not f.endswith(".md"): continue
+        rel = os.path.relpath(os.path.join(dp, f), ref)
+        t = open(os.path.join(dp, f), encoding="utf-8").read()
+        for rx, hs in homes.items(): assert rel in hs or not re.search(rx, t), f"{rx} is copied into {rel}"
+PY
 # Owner merges (#58): the Flow line defaults to none; profile.md explains it; SKILL item 6 limits
 # owner merge asks to that line; audit flags the asks the profile does not back.
 has references/templates/PROFILE.md '- Owner approves merges into: none\. ' \

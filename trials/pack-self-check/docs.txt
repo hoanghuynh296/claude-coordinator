@@ -1,0 +1,3 @@
+plugins/coordinator/skills/coordinator/references/templates/unit-brief.md
+plugins/coordinator/skills/coordinator/references/packs/ui-product.md
+plugins/coordinator/skills/coordinator/references/packs/saas-multitenant.md
