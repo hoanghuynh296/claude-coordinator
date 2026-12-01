@@ -339,6 +339,15 @@ lane jobs; run it locally with the template path when a change touches `bootstra
     `UNVERIFIED`. **Upgrade (each project with outside integrations):** give each open issue built
     on one that was not handed out the line; work already started counts as `waiting` (a debt row at
     its merge). Merged work needs nothing.
+  - Agents check their packs before "PR ready" (#115): the unit brief has a `Packs:` line, and rule 4
+    has the agent go through each pack's "Checklist" and write one `Pack check:` line per pack into
+    the PR. `ui-product` gains a focus and keyboard list, `saas-multitenant` migrations, locks and data
+    exposure; the shared list stays in `review-checklist.md`. The Reviewer also looks for errors
+    swallowed silently and for tests that would not catch the bug. No new gate: a missing line is
+    named under "Unverified". The trial cases are in `trials/pack-self-check` and
+    `trials/silent-errors-weak-tests`, not run, so the effect is `UNVERIFIED`. **Upgrade (each
+    project with packs):** new briefs get the Packs line; send it and rule 4's "Packs:" paragraph once to each
+    running agent session, or leave it until the session's next brief. Open PRs need nothing.
 - **0.14.1** (2026-11-30): a patch release, the release group "Group Process phases 0 and 1": the
   process measured (`process-report.py`), cheaper and clearer model and effort choices, a CI watch
   that follows run ids, and fixes to merge-reminder, `merge-pr.sh`, `prune-worktrees.sh` and the
