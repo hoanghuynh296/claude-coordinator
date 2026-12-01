@@ -82,6 +82,6 @@ project (its contract covers it). Unsure: it is one. Any other issue skips this 
 - Paid (each use is billed, also from credit; unsure: paid): the line names **one** smallest run
   and its price and starts as `waiting`, on money; the question goes into the owner queue. On the
   owner's yes comment `Live proof approved: <date>, <run>, <price>` and make the line `PR` if the
-  PR is still open. Nobody makes the run before that comment; a second run is asked again.
+  PR is still open, else the debt row waits on `agent`. Nobody makes the run before that comment; a second run is asked again.
 - The run touches no real customer and no production data, and is never part of the test suite or CI.
 - Only you change the line. An agent that cannot make the run reports `decision needed`.

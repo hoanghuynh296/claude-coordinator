@@ -1,0 +1,4 @@
+plugins/coordinator/skills/coordinator/references/procedures/ticket.md
+plugins/coordinator/skills/coordinator/references/templates/task-issue.md
+plugins/coordinator/skills/coordinator/references/procedures/review-merge.md
+plugins/coordinator/skills/coordinator/references/review-checklist.md

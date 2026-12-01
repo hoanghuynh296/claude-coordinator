@@ -547,7 +547,7 @@ need("review-merge", rm, "no line in the issue → set it now", "otherwise send 
      "Never make the run yourself")
 head = re.search(r"^\| What \|.*$", part("templates/ROADMAP.md", "## Verification debt"), re.M).group(0)
 for col in [c.strip() for c in head.strip("|").split("|")]:
-    assert re.search(re.escape(col) + r"\s+\(", rm[rm.index("`waiting` →"):]), f"review-merge: debt column {col}"
+    assert re.search(r"\b" + col + r"\b", rm[rm.index("in the same turn:"):]), f"review-merge: debt column {col}"
 PY
 # Owner merges (#58): the Flow line defaults to none; profile.md explains it; SKILL item 6 limits
 # owner merge asks to that line; audit flags the asks the profile does not back.
