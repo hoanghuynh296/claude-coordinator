@@ -274,7 +274,12 @@ lane jobs; run it locally with the template path when a change touches `bootstra
 
 ## Changes
 
-- **Unreleased**
+- **0.15.0** (2026-12-01): a minor release, the release group "Group Process phase 2": a plan
+  must have objections before a project is created, a risk-area issue gets a Spec the Reviewer
+  approves, work on outside integrations carries a `Live proof:` line, agents check their packs
+  before "PR ready", the ledger tracks reviews due and verification debt by unit, age and who it
+  waits on, and a new behaviour rule is tried before it is added. To upgrade a project, run the
+  list "Upgrade to 0.15.0" at the end of this entry.
   - "Reviews due" (#109): a large release group says `Why:` and `Measure:` (`ticket.md` step 3) and, when released,
     becomes a row of the ROADMAP's new "Reviews due" table (group, why, measure or `none`,
     review date) instead of being deleted (`milestone-close.md` step 7). `ledger-lint.sh` warns,
@@ -348,6 +353,19 @@ lane jobs; run it locally with the template path when a change touches `bootstra
     `trials/silent-errors-weak-tests`, not run, so the effect is `UNVERIFIED`. **Upgrade (each
     project with packs):** new briefs get the Packs line; send it and rule 4's "Packs:" paragraph once to each
     running agent session, or leave it until the session's next brief. Open PRs need nothing.
+  - **Upgrade to 0.15.0 (each project, from 0.14.1):** the ordered list of the Upgrade items above.
+    From an older version, run the earlier Upgrade lists first.
+    1. **Ledger guards (#109, #116), each ledger:** re-run `install-guards.sh <ledger-dir>` (the
+       pre-commit hook runs a copy of the lint).
+    2. **Verification debt (#116), each ledger:** add the three columns `Unit`, `Since`, `Waits on`
+       to "Verification debt" and fill them. Optional (#109): add the "Reviews due" table.
+    3. **Risk areas (#113), each project with risk areas in section 6:** give each open risk-area
+       issue that was not handed out a Spec section.
+    4. **Live proof (#114), each project with outside integrations:** give each open issue that was
+       not handed out the `Live proof:` line.
+    5. **Packs (#115), each project with packs:** send the Packs line and rule 4's "Packs:"
+       paragraph once to running agent sessions, or at the next brief.
+    6. **Ledger:** set `Kit: 0.15.0 (...)` under `Updated:` in `COORDINATION.md`.
 - **0.14.1** (2026-11-30): a patch release, the release group "Group Process phases 0 and 1": the
   process measured (`process-report.py`), cheaper and clearer model and effort choices, a CI watch
   that follows run ids, and fixes to merge-reminder, `merge-pr.sh`, `prune-worktrees.sh` and the
