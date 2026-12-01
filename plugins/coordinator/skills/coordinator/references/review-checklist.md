@@ -37,6 +37,15 @@ packs the project's profile lists (`packs/*.md`).
   is in the PR and would fail without the change. The way back still works.
 - Where the code and the spec differ, one is wrong: a finding, also when the code looks better.
 
+## Live proof (a change built on an outside integration)
+- The issue has the `Live proof:` line. None: say so under "Unverified"; the coordinator sets it.
+- `PR`: the PR shows the run as the issue's two lines ask, and the code it proves has not changed
+  since that commit. A mock or a claim in its place is a finding.
+- Paid: the comment `Live proof approved` on the issue is older than the run, and there was one run,
+  the approved one, within its price. Otherwise a high finding.
+- `waiting`: no finding by itself, but the PR says `UNVERIFIED: <the run>`, and nothing in it says
+  the integration works.
+
 ## Safety
 - No secrets in code, tests, fixtures, logs or error messages.
 - Input from outside is validated at the boundary; file paths are confined to their roots; no

@@ -514,6 +514,41 @@ has "$rv" 'Told "spec review": follow "Spec review" below' && has "$rv" '## Spec
 has references/review-checklist.md 'the target is 400 hand-written lines' && has references/review-checklist.md 'says why it was not split' \
   && has references/review-checklist.md 'a reason does not replace the split' && has references/review-checklist.md '## Spec (a risk area only)' \
   && ok "checklist: PR size target and the spec" || bad "checklist lacks the PR size target or the spec"
+# Live proof (#114): the template's line with what counts in two lines, the rule's one home in
+# ticket.md, the paid run, the Reviewer's check, `waiting` as a debt row with the ROADMAP's columns.
+python3 -I - "$skill/references" <<'PY' && ok "live proof: template, ticket, checklist and review-merge agree" || bad "live proof: a part is missing (see above)"
+import os, re, sys
+def part(f, start, end=None):
+    t = open(os.path.join(sys.argv[1], f), encoding="utf-8").read()
+    t = t[t.index(start):]
+    return t if end is None or end not in t[1:] else t[:t.index(end, 1)]
+def need(where, t, *words):
+    t = " ".join(t.split())
+    for w in words: assert w in t, f"{where}: {w}"
+form = part("templates/task-issue.md", "```markdown", "\n```\n")
+lines = form[form.index("\nLive proof: <PR | waiting>, <the run that proves it>") + 1:].split("\n")
+assert "only built on an outside integration; omit elsewhere" in lines[0], "template: who has the line"
+assert lines[1].startswith("Counts: ") and lines[2].startswith("Does not count: ") and not lines[3], "template: proof in two lines"
+need("template", lines[1], "real service, device or program", "date, commit, call, what came back", "no secrets")
+need("template", lines[2], "a mock", "a recorded answer")
+assert form.index("\nRun: ") < form.index("\nLive proof: ") < form.index("\n## Spec"), "template: place of the line"
+need("writer", part("templates/task-issue.md", "Rules for the writer"), '"Live proof")', "A paid run adds its price")
+steps = part("procedures/ticket.md", "## Steps", "\n## ")
+need("ticket step 2", steps[steps.index("\n2. "):steps.index("\n3. ")], 'the `Live proof:` line ("Live proof" below)')
+sec = part("procedures/ticket.md", "## Live proof\n", "\n## ")
+need("ticket", sec, "Any other issue skips this section", "`PR`: the agent can make the run before the merge",
+     "the run needs the owner, money, a device or a deploy", "names **one** smallest run and its price",
+     "owner queue", "`Live proof approved: <date>, <run>, <price>`", "Nobody makes the run before that comment",
+     "a second run is asked again", "no real customer and no production data", "never part of the test suite or CI")
+need("checklist", part("review-checklist.md", "## Live proof", "\n## "), "The issue has the `Live proof:` line",
+     "A mock or a claim in its place is a finding", "is older than the run", "`UNVERIFIED: <the run>`")
+rm = part("procedures/review-merge.md", "**Live proof**", "\n6. ")
+need("review-merge", rm, "no line in the issue → set it now", "otherwise send it back", "`waiting` → it may merge",
+     "Never make the run yourself")
+head = re.search(r"^\| What \|.*$", part("templates/ROADMAP.md", "## Verification debt"), re.M).group(0)
+for col in [c.strip() for c in head.strip("|").split("|")]:
+    assert re.search(r"\b" + col + r"\b", rm[rm.index("in the same turn:"):]), f"review-merge: debt column {col}"
+PY
 # Owner merges (#58): the Flow line defaults to none; profile.md explains it; SKILL item 6 limits
 # owner merge asks to that line; audit flags the asks the profile does not back.
 has references/templates/PROFILE.md '- Owner approves merges into: none\. ' \

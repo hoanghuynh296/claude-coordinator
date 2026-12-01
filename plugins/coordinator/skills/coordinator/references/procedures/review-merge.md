@@ -71,6 +71,13 @@ Review and merge the named pull request. Read the unit's row and the
    what you checked. Not done → the merge is allowed only if the profile defers that check to
    release time; then add a row to "Verification debt" in `ROADMAP.md`, with
    its Unit, Since (today) and Waits on.
+   **Live proof** (a change built on an outside integration; no line in the issue → set it now,
+   `ticket.md`, "Live proof"):
+   - `PR` → the evidence is in the PR and passes `references/review-checklist.md`, "Live proof";
+     otherwise send it back, or make the line `waiting` if the run turned out impossible before the merge.
+   - `waiting` → it may merge, whatever the profile defers, with a "Verification debt" row in the same turn: What (what is not
+     proven), Where (the PR), Verified by (the run, its price if paid, who can make it), Unit, Since
+     (today), Waits on (as in the line). Never make the run yourself to avoid the row.
 6. **Merge** only when CI is green on the reported head (step 2) and the review passed
    (steps 3 to 5), in one call:
    `bash "<plugin>/scripts/merge-pr.sh" <owner/repo> <n> <head sha> --session <session> --ledger <ledger> [--next "<text>"] [--per-issue "<author session name>" --repo-dir <local clone>]`
