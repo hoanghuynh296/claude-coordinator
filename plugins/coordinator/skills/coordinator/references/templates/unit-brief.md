@@ -27,6 +27,9 @@ Report "blocked: need <change> from <unit>".
 
 Read first: `AGENTS.md`<, `OWNERSHIP.md`, the contract files this unit produces or consumes>.
 
+Packs: <the packs of profile section 6 that fit this unit, each as the absolute path of the
+plugin's `references/packs/<name>.md`; or `none`>.
+
 Tools: <the unit's "Tools" cell from the profile, e.g. `browser semi-design` for a UI unit,
 `none` otherwise>. Every other optional tool group (`scripts/agent-tools.json`) is off in this
 repo's `.claude/settings.json`; `gh` and `git` run through Bash. Need one that is off? Report
@@ -59,6 +62,10 @@ unit.
    before reporting: you run only when a message arrives, and a green CI run sends you none,
    so "I'll report once CI is green" stalls both sides. The coordinator watches CI. If CI
    goes red later, Auto-fix or the coordinator wakes you to fix it.
+   Packs: before that report go through the "Checklist" of each pack on the Packs line with your
+   own diff and fix what fails. The PR description gets one line per pack:
+   `Pack check: <pack>: <what you fixed, or "nothing found">; UNVERIFIED: <items you could not check,
+   or "none">`. Cannot open a pack: `UNVERIFIED` too. After fixes, again for what they touch.
 5. Implement contracts as merged; a contract change is its own issue.
 6. Say `UNVERIFIED: <what>` for anything you could not check. Never present a guess as a fact.
 7. What you learn that the next session needs goes into this unit's docs in the same PR.
@@ -97,7 +104,7 @@ unit.
 13. Tokens (`references/token-economy.md`): run only the affected tests locally (CI runs the
     full suite); return summaries, never full logs or dumps; wait for a long command inside one
     call, never in a poll loop; mechanical edits across many files are a script.
-<Pack rules that apply to this unit, one line each.>
+<Pack rules that apply to this unit, one line each; not their checklists (rule 4).>
 
 ## Known (from the profile, section 8)
 

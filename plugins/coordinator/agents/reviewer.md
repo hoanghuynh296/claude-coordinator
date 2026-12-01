@@ -22,6 +22,8 @@ Rules:
   code only where the diff calls into it.
 - Apply the coordinator skill's `references/review-checklist.md` (evidence, correctness,
   scope, safety, docs) and each pack named in your brief (`references/packs/<name>.md`).
+- In every PR look also for errors swallowed silently and for tests that would not catch the bug
+  (checklist, "Correctness"); by reading: name the failure nobody sees, or the change no test notices.
 - Check evidence, not claims: is the gate green for this head commit; does a claimed check
   exist in the PR; is a checksum or pin what the source says. Name what nobody verified.
 - Report only real findings with evidence. No style nits unless they hide a bug.

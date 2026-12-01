@@ -33,6 +33,19 @@ write data, secrets and crypto.
 - **AI write tools:** the model can only call tools the user may call; destructive actions
   need confirmation; tool arguments validated like user input; data cannot escalate
   privileges through prompt injection; actions logged with the acting user.
+- **Migrations:** the old and the new code both run on the schema during a deploy: add, backfill,
+  switch, and drop or rename in a later release. A required column has a default or a finished
+  backfill first. A backfill runs in batches, can be restarted and stays inside each tenant.
+  Tried on a filled database of the previous release, with several tenants, empty values and duplicates.
+- **Locks:** no statement blocks a large table while it scans or rewrites it (build an index
+  without blocking writes, add a constraint unchecked and validate it later, set a lock timeout).
+  No network call inside a transaction; rows are locked in one order everywhere. Read-then-write
+  (stock, balance, seat, number) is guarded by a constraint, a lock or a conditional update. One
+  tenant's bulk job does not hold up the others.
+- **Data exposure:** responses, exports, search, live events and error texts name the fields the
+  caller may see, never the whole record; lists have a limit. A new table, view, function or
+  bucket has its tenant policy from its first migration; code that runs with higher rights filters
+  by tenant itself. Links to files expire. A test asks as another tenant and as a lower role.
 - **Logging:** no PII or secrets; security-relevant events logged.
 - **Hard-coding:** no design-partner names, terms or special cases; variation lives in
   per-tenant configuration.

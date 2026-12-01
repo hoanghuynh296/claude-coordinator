@@ -86,5 +86,17 @@ real device", "needs an app we do not have on this machine").
 - Empty, loading and error states exist.
 - Narrow viewport is usable or deliberately read-only.
 - No console errors on the changed screens.
+- Focus and keyboard, on each changed screen with something to press or type in:
+  - Every action works without a mouse, in the order the eye reads; nothing traps focus except
+    an open dialog.
+  - The focused element is always visible, and not under a sticky bar.
+  - A dialog, menu or drawer takes focus when it opens; Escape closes it and focus returns to what
+    opened it. A dialog keeps focus inside and the page behind it out of reach.
+  - Focus is not lost when its element goes away (delete, submit, next step, page change), and an
+    update in the background does not move it or the cursor.
+  - Enter does what the form suggests, once: not while an input method composes a word, not twice on
+    a slow network. Shortcuts stay off while someone types.
+  - Every control has a name, icon buttons too. An error is tied to its field, focus goes to the
+    first wrong field, and a result shown without moving focus is announced.
 - Text is in all shipped languages; no hard-coded colours or one-off components where the
   design system has one.
