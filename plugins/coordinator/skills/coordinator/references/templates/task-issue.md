@@ -24,6 +24,10 @@ Run: <light | standard | strong>/<effort>, <reason>
 
 Draft: <required | not needed>   (UI units under the `ui-product` pack only; omit elsewhere)
 
+Live proof: <PR | waiting>, <the run that proves it>   (only built on an outside integration; omit elsewhere)
+Counts: a run of this PR's code against the real service, device or program (its vendor's own sandbox too, named): date, commit, call, what came back, no secrets.
+Does not count: a mock, a recorded answer, an emulator of our own, a claim without the output.
+
 ## Spec   (only in a risk area of PROFILE section 6; omit elsewhere)
 Risk area: <name from section 6>   (a later PR of an approved split: `Spec: #<first issue>`, and
 nothing else here)
@@ -51,5 +55,8 @@ Rules for the writer:
   (`references/roles.md`, "Model and effort").
 - Anything that needs the owner (a secret, a purchase, a device) is listed under "Depends
   on" and also in the owner queue of `COORDINATION.md`.
+- Built on an outside integration: the `Live proof:` line and the two lines under it are required
+  (`procedures/ticket.md`, "Live proof"). `waiting` adds what on: agent, owner, money, device or
+  deploy. A paid run adds its price and `only after the comment "Live proof approved"`.
 - A risk area: the Spec section is required, and the agent starts only after the coordinator's
   comment `Spec approved: <date>` (`procedures/ticket.md`, "Spec for a risk area").

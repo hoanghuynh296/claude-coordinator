@@ -27,7 +27,8 @@ group, before step 1:
    seen this conversation. For a unit under the `ui-product` pack, set the `Draft:` line:
    a new screen, a layout change, or a multi-step flow → `Draft: required`; a copy, bug,
    spacing or token fix, a design-system sync, or a change that follows an approved draft →
-   `Draft: not needed` (`packs/ui-product.md`). The owner may override it.
+   `Draft: not needed` (`packs/ui-product.md`). The owner may override it. Built on an outside
+   integration: the `Live proof:` line ("Live proof" below).
 3. **Group and size.** Place the issue in a release group of the unit in `ROADMAP.md`, or start
    a new group (name, target version). Size it: **large** (changes UI or an API, a breaking or
    visible change for apps, or apps must act) is its own group, never mixed into another, with its `Why:` and `Measure:` (or `none`) under the heading;
@@ -68,3 +69,19 @@ does. Any other issue skips this section.
 - Changing an approved spec's invariants, split, way back or tests ends the approval: the
   Reviewer reads the change first. An agent that finds the spec wrong, or that its work touches
   a risk area nobody saw, reports `decision needed`; you fix or write the spec.
+
+## Live proof
+
+Only for an issue whose result depends on how something outside the project answers: a vendor's
+API or webhook, a device, another program's output. Not for a library, or another unit of the
+project (its contract covers it). Unsure: it is one. Any other issue skips this section.
+
+- `PR`: the agent can make the run before the merge, so the evidence is in the PR. The default.
+- `waiting`: it cannot, because the run needs the owner, money, a device or a deploy, or a later
+  issue's PR (name it; waits on `agent`). Not for saving time. The work goes on without it.
+- Paid (each use is billed, also from credit; unsure: paid): the line names **one** smallest run
+  and its price and starts as `waiting`, on money; the question goes into the owner queue. On the
+  owner's yes comment `Live proof approved: <date>, <run>, <price>` and make the line `PR` if the
+  PR is still open. Nobody makes the run before that comment; a second run is asked again.
+- The run touches no real customer and no production data, and is never part of the test suite or CI.
+- Only you change the line. An agent that cannot make the run reports `decision needed`.

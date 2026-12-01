@@ -329,6 +329,16 @@ lane jobs; run it locally with the template path when a change touches `bootstra
     read in linear time. **Upgrade (each ledger):** re-run `install-guards.sh <ledger-dir>`
     (the pre-commit hook runs a copy of the lint), then add the three columns to "Verification debt" and
     fill them (they are found by name). The old three-column table stays valid and is not checked.
+  - Live proof for work on outside integrations (#114): an issue whose result depends on a vendor's
+    API, a device or another program says `Live proof: <PR | waiting>` and, in two lines, what
+    counts (`task-issue.md`; `ticket.md`, "Live proof"). `PR`: the evidence of a real run is in the
+    PR, a mock does not count. `waiting`: the PR may merge and the run becomes a "Verification debt"
+    row (`review-merge.md` step 5). A paid integration: one smallest run, with its price, only after
+    the owner's yes (`Live proof approved` on the issue). The Reviewer checks the line. Other
+    issues are unchanged. The trial cases are in `trials/live-proof`, not run, so its effect is
+    `UNVERIFIED`. **Upgrade (each project with outside integrations):** give each open issue built
+    on one that was not handed out the line; work already started counts as `waiting` (a debt row at
+    its merge). Merged work needs nothing.
 - **0.14.1** (2026-11-30): a patch release, the release group "Group Process phases 0 and 1": the
   process measured (`process-report.py`), cheaper and clearer model and effort choices, a CI watch
   that follows run ids, and fixes to merge-reminder, `merge-pr.sh`, `prune-worktrees.sh` and the
