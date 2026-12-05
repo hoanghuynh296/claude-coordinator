@@ -193,6 +193,17 @@ expect_out "kit line: newer installed -> rotate"     "Coordinator kit $kv runs h
 expect_out "kit line: newer installed, one line"     1 "$(COORDINATOR_CC_INSTALLED="$tmp/inst.json" ss coord-2 "$tmp/plain" | grep -c 'Coordinator kit')"
 printf '{"plugins":{"coordinator@m":[{"version":"0.1.0"}]}}' >"$tmp/inst-old.json"
 expect_out "kit line: older installed -> no rotate"  "Coordinator kit $kv." "$(COORDINATOR_CC_INSTALLED="$tmp/inst-old.json" ss coord-2 "$tmp/plain")"
+echo "--- #127: the kit's install under any marketplace name; both installed: the newest wins"
+for mk in coordinator-marketplace semi; do
+  printf '{"version":2,"plugins":{"coordinator@%s":[{"version":"99.5.0"}],"semi-design@semi-marketplace":[{"version":"100.0.0"}]}}' "$mk" >"$tmp/inst-$mk.json"
+  expect_out "kit line: coordinator@$mk found" "Coordinator kit $kv runs here; 99.5.0 is installed" "$(COORDINATOR_CC_INSTALLED="$tmp/inst-$mk.json" ss coord-2 "$tmp/plain")"
+done
+printf '{"version":2,"plugins":{"coordinator@coordinator-marketplace":[{"version":"99.6.0"}],"coordinator@semi":[{"version":"99.7.0"}],"design-system@semi":[{"version":"100.0.0"}]}}' >"$tmp/inst-both.json"
+expect_out "kit line: both marketplaces, the newer (semi) wins" "99.7.0 is installed" "$(COORDINATOR_CC_INSTALLED="$tmp/inst-both.json" ss coord-2 "$tmp/plain")"
+printf '{"version":2,"plugins":{"coordinator@semi":[{"version":"99.6.0"}],"coordinator@coordinator-marketplace":[{"version":"99.8.0"}]}}' >"$tmp/inst-both2.json"
+expect_out "kit line: both marketplaces, the newer (old one) wins" "99.8.0 is installed" "$(COORDINATOR_CC_INSTALLED="$tmp/inst-both2.json" ss coord-2 "$tmp/plain")"
+printf '{"version":2,"plugins":{"semi-coordinator@semi":[{"version":"99.9.0"}],"design-system@semi":[{"version":"99.9.0"}]}}' >"$tmp/inst-other.json"
+expect_out "kit line: other plugins of the semi marketplace are not the kit" "Coordinator kit $kv." "$(COORDINATOR_CC_INSTALLED="$tmp/inst-other.json" ss coord-2 "$tmp/plain")"
 printf 'not json' >"$tmp/inst-bad.json"
 expect_out "kit line: unreadable install list -> fail open" "Coordinator kit $kv." "$(COORDINATOR_CC_INSTALLED="$tmp/inst-bad.json" ss coord-2 "$tmp/plain")"
 echo "--- Antigravity in place (ag-install.sh checks the new tag out in the same clone)"
