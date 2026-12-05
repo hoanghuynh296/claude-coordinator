@@ -75,7 +75,7 @@ working day, before every handover, and whenever the ledger feels wrong.
       or owner turn) → rotate (`handover.md`, then a
       replacement) at the next owner desktop turn; agents on the old kit rotate once their PR
       is merged. Installed older than the newest release (`gh release view --repo
-      hoanghuynh296/claude-coordinator --json tagName`; Antigravity: `ag-install.sh --check`
+      hoanghuynh296/semi-coordinator-kit --json tagName`; Antigravity: `ag-install.sh --check`
       says `STALE`) → tell the kit's coordinator (Semi Group: "Coordinator: Semi Group Tech").
     - **Ledger repo:** the ledger-lint pre-commit hook (step 1).
     - **Each unit repo:** `.claude/lean-tools.lock.json` is committed on the integration branch
@@ -85,7 +85,7 @@ working day, before every handover, and whenever the ledger feels wrong.
       HEAD:.claude/lean-tools.lock.json`): desktop worktree sessions read their settings there, so
       it needs a fast-forward (`references/profile.md`, "Tools"; no saving is claimed on the
       desktop, #91). Lock or row missing → a finding: report `<unit>: no lean tools
-      (hoanghuynh296/claude-coordinator#56)` and open the PR of README "Changes", "Upgrade to
+      (hoanghuynh296/semi-coordinator-kit#56)` and open the PR of README "Changes", "Upgrade to
       0.14.0" step 6 (defaults per unit kind: `references/profile.md`, "Tools"), with
       `--adopt-existing` when `settings.json` already holds catalog entries. And `git config coordinator.reportTo` is set in its clone (missing →
       `install-guards.sh --agent <project> <unit>`).

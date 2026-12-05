@@ -1,6 +1,7 @@
-# claude-coordinator
+# semi-coordinator-kit
 
-A Claude Code plugin marketplace with one plugin, **`coordinator`**: a reusable way to run a
+The source of the Claude Code plugin **`coordinator`** (published in the shared `semi`
+marketplace, `hoanghuynh296/semi-plugins`): a reusable way to run a
 software project with several Claude sessions, whatever the project's shape.
 
 It has two layers:
@@ -28,12 +29,14 @@ knowledge base, a library) are in the skill's `references/profile.md`.
 ## Install
 
 ```text
-/plugin marketplace add hoanghuynh296/claude-coordinator
-/plugin install coordinator@coordinator-marketplace
+/plugin marketplace add hoanghuynh296/semi-plugins
+/plugin install coordinator@semi
 ```
 
-Or from a shell: `claude plugin marketplace add hoanghuynh296/claude-coordinator`, then
-`claude plugin install coordinator@coordinator-marketplace`. Restart the session (or run
+Or from a shell: `claude plugin marketplace add hoanghuynh296/semi-plugins`, then
+`claude plugin install coordinator@semi`. The same marketplace carries the design plugin
+(`design-system@semi`). Coming from the old `coordinator@coordinator-marketplace`: README
+"Changes", "Upgrade to 0.15.1". Restart the session (or run
 `/reload-plugins`) after installing. Requirements: `gh` (authenticated for your own repos),
 `git`, `python3`; `jq` is used when present.
 
@@ -65,9 +68,12 @@ A new behaviour rule is tried first, by the procedure in [`trials/README.md`](tr
    `plugins/coordinator/.claude-plugin/plugin.json` for Claude Code) get the new version
    (`structure-test.sh` fails when they differ); README "Changes" names the release.
 2. Tag `vX.Y.Z` on `main` and publish the GitHub release.
-3. On the Mac mini: `claude plugin marketplace update coordinator-marketplace`, then
+3. Open a PR in `hoanghuynh296/semi-plugins` that sets the `coordinator` entry's `ref` and
+   `version` to the new tag. The release is done when that PR is merged and
+   `claude plugin marketplace update semi` shows the new version.
+4. On the Mac mini: `claude plugin marketplace update semi`, then
    `bash plugins/coordinator/scripts/ag-install.sh` and `ag-install.sh --check` (must say `ok`).
-4. Send every project coordinator one message with the release's **Upgrade** list
+5. Send every project coordinator one message with the release's **Upgrade** list
    (`milestone-close.md` step 8). Each runs it with `audit.md` step 14 and rotates at the next
    safe point: a session learns it is behind from the line `Coordinator kit <v> runs here;
    <new> is installed` at its next start, resume or compaction, or on its next owner turn
@@ -223,7 +229,7 @@ id and must register again.
 ## Layout
 
 ```text
-.claude-plugin/marketplace.json
+.claude-plugin/marketplace.json   the old coordinator-marketplace, kept for installs not yet moved to semi
 plugins/coordinator/
   .claude-plugin/plugin.json
   skills/coordinator/SKILL.md
@@ -274,6 +280,34 @@ lane jobs; run it locally with the template path when a change touches `bootstra
 
 ## Changes
 
+- **0.15.1** (2026-12-05): a patch release: one shared marketplace and the renamed repo (#127).
+  The repo is now `hoanghuynh296/semi-coordinator-kit` (GitHub redirects the old name). The plugin
+  is published in the shared marketplace `hoanghuynh296/semi-plugins` (name `semi`) as
+  `coordinator@semi`, next to the design plugin `design-system@semi` (before: `semi-design@semi-marketplace`).
+  The kit works with either marketplace installed while machines move.
+  - The kit's own install is found as `coordinator@<any marketplace>`: the SessionStart kit line
+    and `kit-notice.sh` read every `coordinator@*` entry of the installed plugins list, and with
+    both marketplaces installed the newest version wins (tests for the old name, `semi` and both).
+  - The lean tool group `semi-design` turns the design plugin off under both keys,
+    `semi-design@semi-marketplace` and `design-system@semi`.
+  - `ag-install.sh` defaults to `https://github.com/hoanghuynh296/semi-coordinator-kit.git`; a
+    clone made from the old URL counts as the same repo, so `--check` and a re-run keep working.
+  - Both manifests, `audit.md`, `milestone-close.md`, the `DECISIONS.md` template and the
+    SessionStart ledger hint name the new repo. Releasing: after the tag, a PR in
+    `hoanghuynh296/semi-plugins` sets the `coordinator` entry's `ref` and `version`; the release is
+    done when it is merged and `claude plugin marketplace update semi` shows it
+    (`milestone-close.md` step 8, README "Releasing the kit").
+  - `.claude-plugin/marketplace.json` (the old `coordinator-marketplace`) stays in this release
+    for installs that still update through it; a later release removes it.
+  - **Upgrade to 0.15.1 (each machine, from 0.15.0; projects: nothing to do):**
+    1. `claude plugin marketplace add hoanghuynh296/semi-plugins` (or `/plugin marketplace add
+       hoanghuynh296/semi-plugins`).
+    2. `claude plugin install coordinator@semi`.
+    3. `claude plugin uninstall coordinator@coordinator-marketplace`.
+    4. `claude plugin marketplace remove coordinator-marketplace`.
+    5. Antigravity: re-run `bash plugins/coordinator/scripts/ag-install.sh`, then
+       `ag-install.sh --check` must say `ok`.
+    6. Restart or rotate sessions at the next safe point (the kit line says when).
 - **0.15.0** (2026-12-01): a minor release, the release group "Group Process phase 2": a plan
   must have objections before a project is created, a risk-area issue gets a Spec the Reviewer
   approves, work on outside integrations carries a `Live proof:` line, agents check their packs
