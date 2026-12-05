@@ -632,10 +632,33 @@ grep -q kit_line "$plugin/hooks/session-start.sh" && grep -q kit_notice "$plugin
 # plugin, nor README's install, names the old marketplace or repo (README "Changes" and its
 # upgrade steps may).
 has references/procedures/milestone-close.md 'hoanghuynh296/semi-plugins' && has references/procedures/milestone-close.md 'marketplace update semi' \
-  && ! grep -rqE 'coordinator-marketplace|hoanghuynh296/claude-coordinator([^-]|$)' "$skill" "$plugin/hooks" "$plugin/plugin.json" "$plugin/.claude-plugin" \
+  && [[ -z "$(grep -rnE 'coordinator-marketplace|semi-marketplace|hoanghuynh296/claude-coordinator([^-]|$)' "$skill" "$plugin/hooks" "$plugin/scripts" "$plugin/plugin.json" "$plugin/.claude-plugin" \
+       | grep -vE '^[^:]*/scripts/agent-tools\.json:[0-9]+: *"pluginsOff": \["semi-design@semi-marketplace", "design-system@semi"\]$' \
+       | grep -vE '^[^:]*/scripts/ag-install\.sh:[0-9]+: *case "\$r" in \*/hoanghuynh296/claude-coordinator\|')" ]] \
   && sed -n '/^## Install/,/^## For the owner/p' "$root/README.md" | grep -q 'install coordinator@semi' \
   && ! sed -n '/^## Install/,/^## For the owner/p' "$root/README.md" | grep -q 'install coordinator@coordinator-marketplace' \
   && ok "shared marketplace: release step, no old names in the plugin or the install text" || bad "shared marketplace: release step or names (#127)"
+python3 -I - "$root/README.md" <<'PY' && ok "the 0.15.1 upgrade list is complete and in order" || bad "the 0.15.1 upgrade list lacks a step or is out of order (#127)"
+import re, sys
+text = open(sys.argv[1], encoding="utf-8").read()
+part = text.split("**Upgrade to 0.15.1", 1)[1].split("\n- ", 1)[0]
+flat = " ".join(part.split())
+assert "is public and holds the `coordinator` entry" in flat, "precondition"
+steps = [" ".join(x.split()) for x in re.split(r"^    \d\. ", part, flags=re.M)[1:]]
+def at(needle):
+    hits = [i for i, x in enumerate(steps) if needle in x]
+    assert hits, needle
+    return hits[0]
+close = at("Close every coordinator and agent session")
+add = at("marketplace add hoanghuynh296/semi-plugins")
+inst = at("plugin install coordinator@semi")
+uninst = at("plugin uninstall coordinator@coordinator-marketplace")
+remove = at("marketplace remove coordinator-marketplace")
+ag = at("ag-install.sh --check")
+assert close < add < inst < uninst < remove, (close, add, inst, uninst, remove)
+assert "hook runs twice" in steps[close] and "plugin root" in steps[close], "why sessions are closed"
+assert ag > remove and "Start the sessions again" in steps[-1]
+PY
 # Lean tools rollout (#56): defaults per unit kind in profile.md and the template, a Tools column,
 # the audit flag, the agent's report, and one ordered upgrade list that names every needed step.
 tpl="$skill/references/templates/PROFILE.md"

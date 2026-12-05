@@ -34,7 +34,8 @@ knowledge base, a library) are in the skill's `references/profile.md`.
 ```
 
 Or from a shell: `claude plugin marketplace add hoanghuynh296/semi-plugins`, then
-`claude plugin install coordinator@semi`. The same marketplace carries the design plugin
+`claude plugin install coordinator@semi`. This needs `hoanghuynh296/semi-plugins` to be public and to hold the
+`coordinator` entry. The same marketplace carries the design plugin
 (`design-system@semi`). Coming from the old `coordinator@coordinator-marketplace`: README
 "Changes", "Upgrade to 0.15.1". Restart the session (or run
 `/reload-plugins`) after installing. Requirements: `gh` (authenticated for your own repos),
@@ -68,7 +69,8 @@ A new behaviour rule is tried first, by the procedure in [`trials/README.md`](tr
    `plugins/coordinator/.claude-plugin/plugin.json` for Claude Code) get the new version
    (`structure-test.sh` fails when they differ); README "Changes" names the release.
 2. Tag `vX.Y.Z` on `main` and publish the GitHub release.
-3. Open a PR in `hoanghuynh296/semi-plugins` that sets the `coordinator` entry's `ref` and
+3. Precondition: `hoanghuynh296/semi-plugins` is public and holds the `coordinator` entry.
+   Open a PR there that sets the `coordinator` entry's `ref` and
    `version` to the new tag. The release is done when that PR is merged and
    `claude plugin marketplace update semi` shows the new version.
 4. On the Mac mini: `claude plugin marketplace update semi`, then
@@ -299,15 +301,20 @@ lane jobs; run it locally with the template path when a change touches `bootstra
     (`milestone-close.md` step 8, README "Releasing the kit").
   - `.claude-plugin/marketplace.json` (the old `coordinator-marketplace`) stays in this release
     for installs that still update through it; a later release removes it.
-  - **Upgrade to 0.15.1 (each machine, from 0.15.0; projects: nothing to do):**
-    1. `claude plugin marketplace add hoanghuynh296/semi-plugins` (or `/plugin marketplace add
+  - **Upgrade to 0.15.1 (each machine, from 0.15.0; projects: nothing to do).** Precondition:
+    `hoanghuynh296/semi-plugins` is public and holds the `coordinator` entry.
+    1. Close every coordinator and agent session first, or restart every one of them right after
+       step 4: while both plugins are installed every hook runs twice, and the uninstall may
+       remove the cache folder a running session uses as its plugin root (its guards then stop
+       silently).
+    2. `claude plugin marketplace add hoanghuynh296/semi-plugins` (or `/plugin marketplace add
        hoanghuynh296/semi-plugins`).
-    2. `claude plugin install coordinator@semi`.
-    3. `claude plugin uninstall coordinator@coordinator-marketplace`.
-    4. `claude plugin marketplace remove coordinator-marketplace`.
-    5. Antigravity: re-run `bash plugins/coordinator/scripts/ag-install.sh`, then
+    3. `claude plugin install coordinator@semi`.
+    4. `claude plugin uninstall coordinator@coordinator-marketplace`.
+    5. `claude plugin marketplace remove coordinator-marketplace`.
+    6. Antigravity: re-run `bash plugins/coordinator/scripts/ag-install.sh`, then
        `ag-install.sh --check` must say `ok`.
-    6. Restart or rotate sessions at the next safe point (the kit line says when).
+    7. Start the sessions again (sessions not restarted in step 1: restart them now).
 - **0.15.0** (2026-12-01): a minor release, the release group "Group Process phase 2": a plan
   must have objections before a project is created, a risk-area issue gets a Spec the Reviewer
   approves, work on outside integrations carries a `Live proof:` line, agents check their packs

@@ -50,7 +50,8 @@ is for each unit, who performs it, and which checks come first.
    update the unit's row (released = the new version, ahead by 0), remove the
    released group and its cleared debt rows, close the milestone in `ROADMAP.md` and on GitHub. Lint, commit, push.
 8. **Coordinator kit unit only** (the project that releases this kit): after the tag, open a PR
-   in `hoanghuynh296/semi-plugins` that sets the `coordinator` entry's `ref` and `version` to
+   in `hoanghuynh296/semi-plugins` (precondition: it is public and holds the `coordinator`
+   entry) that sets the `coordinator` entry's `ref` and `version` to
    the new tag; the release is done when that PR is merged and `claude plugin marketplace
    update semi` shows the new version. Then install the release on every runtime (README
    "Releasing the kit": `claude plugin marketplace update semi`, `ag-install.sh`,
