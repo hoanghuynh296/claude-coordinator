@@ -628,6 +628,37 @@ PY
 grep -q kit_line "$plugin/hooks/session-start.sh" && grep -q kit_notice "$plugin/hooks/kit-notice.sh" && grep -q 'Kit upgrade' "$skill/references/procedures/audit.md" \
   && grep -q 'Coordinator kit unit only' "$skill/references/procedures/milestone-close.md" \
   && ok "kit version notice, audit step and release message are wired" || bad "kit upgrade path incomplete (session-start kit_line, audit 'Kit upgrade', milestone-close kit step)"
+# One shared marketplace (#127): the release step bumps the semi-plugins entry; nothing in the
+# plugin, nor README's install, names the old marketplace or repo (README "Changes" and its
+# upgrade steps may).
+has references/procedures/milestone-close.md 'hoanghuynh296/semi-plugins' && has references/procedures/milestone-close.md 'marketplace update semi' \
+  && [[ -z "$(grep -rnE 'coordinator-marketplace|semi-marketplace|hoanghuynh296/claude-coordinator([^-]|$)' "$skill" "$plugin/hooks" "$plugin/scripts" "$plugin/plugin.json" "$plugin/.claude-plugin" \
+       | grep -vE '^[^:]*/scripts/agent-tools\.json:[0-9]+: *"pluginsOff": \["semi-design@semi-marketplace", "design-system@semi"\]$' \
+       | grep -vE '^[^:]*/scripts/ag-install\.sh:[0-9]+: *case "\$r" in \*/hoanghuynh296/claude-coordinator\|')" ]] \
+  && sed -n '/^## Install/,/^## For the owner/p' "$root/README.md" | grep -q 'install coordinator@semi' \
+  && ! sed -n '/^## Install/,/^## For the owner/p' "$root/README.md" | grep -q 'install coordinator@coordinator-marketplace' \
+  && ok "shared marketplace: release step, no old names in the plugin or the install text" || bad "shared marketplace: release step or names (#127)"
+python3 -I - "$root/README.md" <<'PY' && ok "the 0.15.1 upgrade list is complete and in order" || bad "the 0.15.1 upgrade list lacks a step or is out of order (#127)"
+import re, sys
+text = open(sys.argv[1], encoding="utf-8").read()
+part = text.split("**Upgrade to 0.15.1", 1)[1].split("\n- ", 1)[0]
+flat = " ".join(part.split())
+assert "is public and holds the `coordinator` entry" in flat, "precondition"
+steps = [" ".join(x.split()) for x in re.split(r"^    \d\. ", part, flags=re.M)[1:]]
+def at(needle):
+    hits = [i for i, x in enumerate(steps) if needle in x]
+    assert hits, needle
+    return hits[0]
+close = at("Close every coordinator and agent session")
+add = at("marketplace add hoanghuynh296/semi-plugins")
+inst = at("plugin install coordinator@semi")
+uninst = at("plugin uninstall coordinator@coordinator-marketplace")
+remove = at("marketplace remove coordinator-marketplace")
+ag = at("ag-install.sh --check")
+assert close < add < inst < uninst < remove, (close, add, inst, uninst, remove)
+assert "hook runs twice" in steps[close] and "plugin root" in steps[close], "why sessions are closed"
+assert ag > remove and "Start the sessions again" in steps[-1]
+PY
 # Lean tools rollout (#56): defaults per unit kind in profile.md and the template, a Tools column,
 # the audit flag, the agent's report, and one ordered upgrade list that names every needed step.
 tpl="$skill/references/templates/PROFILE.md"
@@ -644,7 +675,7 @@ for d in ("`none` for an API, docs or CLI unit", "`browser semi-design` for web 
     assert d in flat, d
 PY
 has references/procedures/audit.md 'cat-file -e' && has references/procedures/audit.md 'no lean tools' \
-  && has references/procedures/audit.md 'claude-coordinator#56' && has references/procedures/audit.md '"Upgrade to 0.14.0" step 6' \
+  && has references/procedures/audit.md 'semi-coordinator-kit#56' && has references/procedures/audit.md '"Upgrade to 0.14.0" step 6' \
   && has references/templates/unit-brief.md 'blocked: need tool <group>' \
   && ok "audit flags a unit without the lock; the brief reports a missing tool" || bad "audit lean-tools flag or brief report missing"
 python3 -I - "$root/README.md" <<'PY' && ok "the 0.14.0 upgrade list is complete and in order" || bad "the 0.14.0 upgrade list lacks a step or is out of order"

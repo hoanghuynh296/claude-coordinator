@@ -82,9 +82,9 @@ else
 fi
 if [[ ${#ledgers[@]} -ge 1 ]]; then
   if [[ ${#ledgers[@]} -eq 1 ]]; then
-    out="This folder holds a coordination ledger (claude-coordinator kit): ${ledgers[0]}"
+    out="This folder holds a coordination ledger (semi-coordinator-kit): ${ledgers[0]}"
   else
-    out="This folder holds several coordination ledgers (claude-coordinator kit):"
+    out="This folder holds several coordination ledgers (semi-coordinator-kit):"
     for l in "${ledgers[@]}"; do out+="
   - $l"; done
     out+="

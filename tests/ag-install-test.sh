@@ -177,5 +177,27 @@ rm "$FD"; ln -s "$F/nowhere" "$FD"; out="$(first --tag v0.12.0)" && rc=0 || rc=$
 rm "$FD"; mkdir "$FD"; echo mine >"$FD/mine"; out="$(first --tag v0.12.0)" && rc=0 || rc=$?
 [[ $rc -eq 1 && "$out" == *"not a git clone"* && "$(cat "$FD/mine")" == mine ]] && ok "--dir is a plain folder: refused, kept" || bad "--dir plain folder: rc $rc" "$out"
 
+# #127: the repo was renamed. The default --repo is the new URL; a clone made from the old URL
+# (GitHub redirects it) still passes --check and installs. Both URLs are rewritten to the local
+# origin, so nothing goes to the network.
+fresh; NEW=https://github.com/hoanghuynh296/semi-coordinator-kit.git; OLD=https://github.com/hoanghuynh296/claude-coordinator.git
+printf '[url "%s"]\n\tinsteadOf = %s\n\tinsteadOf = %s\n' "$R" "$NEW" "$OLD" >"$w/gitconfig-rename"
+gr() { GIT_CONFIG_GLOBAL="$w/gitconfig-rename" "$@"; }
+git -C "$R" tag -d v0.13.0 >/dev/null   # its manifests disagree; drop it so v0.12.0 is the newest
+grep -q "COORDINATOR_AG_REPO:-$NEW}" "$script" && ok "rename: default --repo is the new URL" || bad "rename: default --repo"
+gr git clone -q --no-checkout "$OLD" "$FD"
+[[ "$(git -C "$FD" config --get remote.origin.url)" == "$OLD" ]] && ok "rename: clone keeps the old URL as origin" || bad "rename: origin"
+out="$(gr bash "$script" --dir "$FD" --link "$FL" --tag v0.12.0 2>&1)" || true
+done_at "rename: old-URL clone installs with the default --repo" v0.12.0 "$out"
+out="$(gr bash "$script" --check --link "$FL" 2>&1)" && rc=0 || rc=$?
+has "rename: --check on the old-URL install" ': v0.12.0 (latest v0.12.0): ok' "$out"
+[[ $rc -eq 0 ]] && ok "rename: --check exits 0" || bad "rename: --check rc $rc" "$out"
+git -C "$FD" remote set-url origin git@github.com:hoanghuynh296/claude-coordinator.git
+out="$(gr bash "$script" --repo git@github.com:hoanghuynh296/semi-coordinator-kit.git --dir "$FD" --link "$FL" --tag v0.12.0 --dry-run 2>&1)" && rc=0 || rc=$?
+[[ $rc -eq 0 && "$out" == *"would check out v0.12.0"* ]] && ok "rename: old ssh origin is the new ssh --repo" || bad "rename: ssh origin rc $rc" "$out"
+git -C "$FD" remote set-url origin https://github.com/someone/claude-coordinator.git
+out="$(gr bash "$script" --dir "$FD" --link "$FL" --tag v0.12.0 --dry-run 2>&1)" && rc=0 || rc=$?
+[[ $rc -eq 1 && "$out" == *"is a clone of"* ]] && ok "rename: another owner's claude-coordinator is refused" || bad "rename: other owner rc $rc" "$out"
+
 echo "passed $pass, failed $failn"
 [[ $failn -eq 0 ]]
