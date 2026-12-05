@@ -6,7 +6,9 @@
 #   ag-install.sh --check [--link <plugin link>] [--repo <url>]
 #
 # Defaults: --dir ~/.gemini/coordinator-kit, --link ~/.gemini/config/plugins/coordinator,
-# --repo https://github.com/hoanghuynh296/claude-coordinator.git, --tag the newest v* tag.
+# --repo https://github.com/hoanghuynh296/semi-coordinator-kit.git, --tag the newest v* tag.
+# The repo's old name (claude-coordinator, which GitHub redirects) counts as the same repo, so a
+# clone made from the old URL is still accepted.
 # Install: clone (first run) or fetch tags, refuse a clone with local changes, refuse a tag whose
 # two manifests (plugin.json, .claude-plugin/plugin.json) do not both give its version, check out
 # the tag, then repoint the link. The link must be a symlink or absent: a real folder there is
@@ -24,9 +26,9 @@ set -euo pipefail
 
 dir="${COORDINATOR_AG_DIR:-$HOME/.gemini/coordinator-kit}"
 link="${COORDINATOR_AG_LINK:-$HOME/.gemini/config/plugins/coordinator}"
-repo="${COORDINATOR_AG_REPO:-https://github.com/hoanghuynh296/claude-coordinator.git}"
+repo="${COORDINATOR_AG_REPO:-https://github.com/hoanghuynh296/semi-coordinator-kit.git}"
 tag=""; check=0; dry=0
-usage() { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --tag) tag="${2:-}"; [[ -n "$tag" ]] || usage; shift 2 ;;
@@ -63,7 +65,10 @@ repo_id() {
   for p in "$r" "$r.git"; do
     if [[ -d "$p" ]]; then (CDPATH='' cd -- "$p" && pwd -P); return; fi
   done
-  echo "${r%.git}"
+  r="${r%.git}"
+  # the repo was renamed (#127): its old name is the same repo
+  case "$r" in */hoanghuynh296/claude-coordinator|*:hoanghuynh296/claude-coordinator) r="${r%claude-coordinator}semi-coordinator-kit" ;; esac
+  echo "$r"
 }
 
 # unchanged <clone>: no local changes. A clone with no index yet (clone --no-checkout, then the run
